@@ -1,0 +1,14 @@
+{
+  "name": "bianbei-bianji",
+  "private": true,
+  "version": "0.3.0",
+  "description": "边贝边记：本地英语单词学习与复习应用",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.cjs",
+    "check": "node --check engine.js && node --check app.js && node --check server.cjs",
+    "test": "node --test tests/engine.test.cjs tests/round2.test.cjs tests/server-lookup.test.cjs tests/lookup-browser.test.cjs tests/safety.test.cjs"
+  }
+}

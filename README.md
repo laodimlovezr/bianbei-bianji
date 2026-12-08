@@ -4,7 +4,7 @@
 
 ## 启动
 
-需要已安装 Node.js，无需安装依赖。
+需要 Node.js 18 或更高版本，无需安装第三方依赖。
 
 Windows 下双击 `启动.cmd`，或在项目目录运行：
 
@@ -23,13 +23,20 @@ node server.cjs --open
 - `app.js`、`engine.js`、`server.cjs`：应用、学习引擎与本地服务。
 - `assets/`：本地静态资源。
 - `tests/`：现有测试与夹具。
+- `.github/workflows/validate.yml`：GitHub Actions 自动检查。
 - `原始源码/`：原始源码存档。
 - `evidence/`、`evidence-round2/`：已有验收资料。
 
 ## 测试
 
 ```sh
-node --test tests/engine.test.cjs tests/round2.test.cjs tests/server-lookup.test.cjs tests/lookup-browser.test.cjs
+npm test
+```
+
+语法检查：
+
+```sh
+npm run check
 ```
 
 浏览器测试需要本机安装 Chrome 或 Edge。

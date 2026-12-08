@@ -60,7 +60,7 @@
   const blankPhase = () => ({ doneOn: '', legacyDone: false, anchorOn: '', availableOn: '', skipped: false });
   const blankSchedule = () => ({ d1: blankPhase(), d2: blankPhase(), d3: blankPhase(), d3Ids: null });
   const defaultPrefs = () => ({ levelSize: 20, dailyNewLimit: 20, reviewBatchSize: 20, sealed: {}, schedules: {}, startDate: '', migratedOn: '', migrationNote: '' });
-  const emptyDB = () => ({v:VERSION,users:[],words:[],logs:[],prefs:{},session:null,events:[],studies:{},parkedStudies:{},introductions:[]});
+  const emptyDB = () => ({v:VERSION,revision:0,users:[],words:[],logs:[],prefs:{},session:null,events:[],studies:{},parkedStudies:{},introductions:[]});
   const wordsOf = (db, userId) => db.words.filter(w => w.userId === userId);
   const inLevel = (db, userId, level) => wordsOf(db, userId).filter(w => w.level === level).sort((a,b) => a.created.localeCompare(b.created));
   const completed = phase => !!(phase.doneOn || phase.legacyDone || phase.skipped);
@@ -472,6 +472,8 @@
     if (new Set(db.words.map(w=>w.id)).size!==db.words.length || new Set(db.events.map(e=>e.id)).size!==db.events.length) fail('数据库记录标识重复');
     db.session=raw.session===null?null:id(raw.session);
     if (db.session && !users.has(db.session)) fail('登录用户不存在');
+    const revision = raw.revision === undefined ? 0 : number(raw.revision,'数据库修订号',0,1000000000);
+    db.revision = revision;
     return db;
   }
   function statsOf(db,u,today) {
@@ -491,20 +493,50 @@
   }
   class Store {
     constructor(storage,dateProvider=()=>dateString()) {
-      this.storage=storage; this.dateProvider=dateProvider;
+      this.storage=storage; this.dateProvider=dateProvider; this.corruptRaw=''; this.corruptError='';
       const raw=storage.getItem(DB_KEY);
-      this.value=raw?migrateDB(JSON.parse(raw),this.today()):emptyDB();
-      if (raw && JSON.parse(raw).v<VERSION) this.persist(this.value);
+      if (!raw) { this.value=emptyDB(); this.baseRevision=0; return; }
+      let parsed;
+      try { parsed=JSON.parse(raw); this.value=migrateDB(parsed,this.today()); }
+      catch (error) { this.value=emptyDB(); this.baseRevision=0; this.corruptRaw=raw; this.corruptError=error.message || String(error); return; }
+      this.baseRevision=this.value.revision || 0;
+      if (parsed.v<VERSION) {
+        this.value.revision=this.baseRevision+1;
+        try { this.storage.setItem(DB_KEY,JSON.stringify(this.value)); }
+        catch (_) { fail('保存失败：存储空间不足或浏览器限制；此次操作未生效，请先导出备份'); }
+        this.baseRevision=this.value.revision;
+      }
     }
     today() { return day(this.dateProvider(),false); }
-    persist(db) { try { this.storage.setItem(DB_KEY,JSON.stringify(db)); } catch (_) { fail('保存失败：存储空间不足或浏览器限制；此次操作未生效，请先导出备份'); } }
+    assertHealthy() { if (this.corruptRaw) fail('本地数据损坏，请先使用恢复入口处理'); }
+    currentRevision() {
+      const raw=this.storage.getItem(DB_KEY);
+      if (!raw) return 0;
+      let parsed;
+      try { parsed=JSON.parse(raw); } catch (_) { fail('本地数据已损坏，请先使用恢复入口处理'); }
+      return Number.isInteger(parsed.revision) && parsed.revision>=0 ? parsed.revision : 0;
+    }
+    persist(db,expectedRevision=this.baseRevision) {
+      this.assertHealthy();
+      if (this.currentRevision()!==expectedRevision) fail('数据已在其他标签页更新，请刷新页面后再操作');
+      try { this.storage.setItem(DB_KEY,JSON.stringify(db)); } catch (_) { fail('保存失败：存储空间不足或浏览器限制；此次操作未生效，请先导出备份'); }
+    }
     transaction(change) {
+      this.assertHealthy();
+      const expectedRevision=this.baseRevision;
+      if (this.currentRevision()!==expectedRevision) fail('数据已在其他标签页更新，请刷新页面后再操作');
       const draft=copy(this.value);
       const result=change(draft,this.today());
-      this.persist(draft); this.value=draft;
+      draft.revision=expectedRevision+1;
+      this.persist(draft,expectedRevision); this.value=draft; this.baseRevision=draft.revision;
       return result;
     }
-    user() { return this.value.users.find(u=>u.id===this.value.session)||null; }
+    resetCorrupt() {
+      if (!this.corruptRaw) return false;
+      if (typeof this.storage.removeItem==='function') this.storage.removeItem(DB_KEY);
+      this.value=emptyDB(); this.baseRevision=0; this.corruptRaw=''; this.corruptError=''; return true;
+    }
+    user() { return this.corruptRaw ? null : this.value.users.find(u=>u.id===this.value.session)||null; }
     requireUser(db=this.value) { const u=db.users.find(u=>u.id===db.session); if (!u) fail('请先登录'); return u.id; }
     register(user) {
       return this.transaction(db=>{

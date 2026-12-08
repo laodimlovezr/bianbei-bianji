@@ -1,7 +1,7 @@
 边贝边记 · 第二轮本地版
 
 打开
-1. 保留整个「边贝边记」文件夹，双击「启动.cmd」。使用电脑已有 Node.js，无需安装依赖。
+1. 保留整个「边贝边记」文件夹，双击「启动.cmd」。需要 Node.js 18 或更高版本，无需安装第三方依赖。
 2. 浏览器打开 http://localhost:18120/ ，保持启动窗口运行。命令行也可用：node server.cjs --open。
 3. 请继续使用第一轮相同的地址和浏览器，原有数据仍在该浏览器的同一 origin。localhost 与 127.0.0.1、不同端口和不同浏览器的数据各自独立。程序文件和ZIP不包含你的浏览器词库；更新前后都建议导出JSON备份。
 4. 仅监听本机，无云同步或手机跨设备联机。手机样式可用浏览器390宽度模拟查看。
@@ -59,6 +59,6 @@
 - 第一轮ZIP和「原始源码/」存档保留不动。第二轮ZIP为「边贝边记-第二轮.zip」，本轮证据在 evidence-round2/，详见「第二轮验收与交付报告.md」。
 
 针对性测试（可选）
-node --test tests/engine.test.cjs tests/round2.test.cjs tests/server-lookup.test.cjs tests/lookup-browser.test.cjs
+npm test
 （其中 lookup-browser 需要本机 Chrome/Edge；它用页面内夹具与临时词库，不访问或污染真实数据。真实公共接口是否可用不能由此证明。）
-语法：node --check engine.js && node --check app.js && node --check server.cjs
+语法：npm run check
