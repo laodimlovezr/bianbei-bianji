@@ -51,6 +51,8 @@
   function normPos(s) { const t = String(s || '').toLowerCase().trim().replace(/\./g, '').replace(/\s+/g, ' '); return POS_ALIAS[t] || t; }
   // Only case and surrounding/repeated spaces are normalized. No fuzzy spelling or removed punctuation.
   const normAnswer = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const accountDigits = value => String(value || '').replace(/\D/g,'');
+  const validAccount = value => /^\d{6,20}$/.test(String(value || ''));
   function judge(word, input, pos, mode) {
     if (normAnswer(input) !== normAnswer(word.term)) return false;
     if (mode !== 'd3') return true;
@@ -394,8 +396,8 @@
     safeKeys(raw); object(raw,'备份');
     if (raw.app!=='wordisle' || ![3,4,5].includes(raw.version)) fail('仅支持 wordisle 版本3、4或5的备份');
     text(raw.exportedAt,'导出时间',64,false); if (!Number.isFinite(Date.parse(raw.exportedAt))) fail('导出时间错误');
-    object(raw.user,'备份用户'); const user={phone:text(raw.user.phone,'手机号',11,false),created:day(raw.user.created,false)};
-    if (!/^1[3-9]\d{9}$/.test(user.phone)) fail('备份手机号错误');
+    object(raw.user,'备份用户'); const user={phone:text(raw.user.phone,'本地账号',20,false),created:day(raw.user.created,false)};
+    if (!validAccount(user.phone)) fail('本地账号必须是6—20位数字');
     const words=array(raw.words,'词库',20000).map(w=>readWord(w,raw.version,today));
     if (new Set(words.map(w=>w.id)).size!==words.length) fail('词条标识重复');
     const logs=readLogs(raw.logs);
@@ -450,8 +452,8 @@
     const db=emptyDB();
     for (const u of array(raw.users,'本地用户',1000)) {
       object(u,'本地用户');
-      const user={id:id(u.id),phone:text(u.phone,'手机号',11,false),salt:text(u.salt,'密码盐',128,false),hash:text(u.hash,'密码摘要',256,false),name:text(u.name||'学习者','用户名',100),created:day(u.created,false)};
-      if (!/^1[3-9]\d{9}$/.test(user.phone) || !/^(plain:|pbkdf2:)/.test(user.hash) || db.users.some(x=>x.id===user.id || x.phone===user.phone)) fail('本地账号格式错误');
+      const user={id:id(u.id),phone:text(u.phone,'本地账号',20,false),salt:text(u.salt,'密码盐',128,false),hash:text(u.hash,'密码摘要',256,false),name:text(u.name||'学习者','用户名',100),created:day(u.created,false)};
+      if (!validAccount(user.phone) || !/^(plain:|pbkdf2:)/.test(user.hash) || db.users.some(x=>x.id===user.id || x.phone===user.phone)) fail('本地账号格式错误');
       db.users.push(user);
     }
     const users=new Set(db.users.map(u=>u.id));
@@ -553,7 +555,7 @@
     register(user) {
       return this.transaction(db=>{
         if (db.users.some(u=>u.phone===user.phone)) fail('这个手机号已注册，请直接登录');
-        if (!/^1[3-9]\d{9}$/.test(user.phone)) fail('请填11位手机号');
+        if (!validAccount(user.phone)) fail('本地账号必须是6—20位数字');
         id(user.id); text(user.salt,'密码盐',128,false); text(user.hash,'密码摘要',256,false); day(user.created,false);
         db.users.push(copy(user)); db.prefs[user.id]=defaultPrefs(); db.session=user.id;
       });

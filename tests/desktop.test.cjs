@@ -7,6 +7,11 @@ const path=require('node:path');
 const E=require('../engine.js');
 function bridge(){let body=null,deny=false;const calls=[];const window={__TAURI__:{core:{invoke:async(command,args)=>{calls.push({command,args});if(command==='load_database')return body;if(command==='save_database'){if(deny)throw Error('磁盘写入失败');const old=body?JSON.parse(body).revision:0;if(old!==args.expectedRevision)throw Error('冲突');body=args.body;}if(command==='reset_database'){if(deny)throw Error('磁盘写入失败');assert.equal(body,args.expectedRaw);body=null;}}}}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../desktop.js'),'utf8'),{window});return {api:window.BianbeiDesktop,calls,deny:v=>deny=v,raw:()=>body};}
 const user={id:'desktop-test',phone:'19900000001',salt:'test',hash:'plain:test',name:'test',created:'2026-12-08'};
+test('本地账号支持6到20位数字，不要求短信手机号',async()=>{
+  const f=bridge(),store=new E.Store(await f.api.storage(),()=>user.created);
+  await store.register({id:'short-account',phone:'123456',salt:'test',hash:'plain:test',name:'test',created:user.created});
+  assert.equal(store.user().phone,'123456');
+});
 test('桌面保存成功后才提交状态，重开从Rust接口加载而非浏览器',async()=>{
   const f=bridge(),storage=await f.api.storage(),store=new E.Store(storage,()=>user.created);
   const saved=store.register(user);assert.equal(store.user(),null);await saved;assert.equal(store.user().id,user.id);
