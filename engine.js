@@ -519,22 +519,34 @@
     persist(db,expectedRevision=this.baseRevision) {
       this.assertHealthy();
       if (this.currentRevision()!==expectedRevision) fail('数据已在其他标签页更新，请刷新页面后再操作');
-      try { this.storage.setItem(DB_KEY,JSON.stringify(db)); } catch (_) { fail('保存失败：存储空间不足或浏览器限制；此次操作未生效，请先导出备份'); }
+      const body=JSON.stringify(db);
+      if(this.storage.commit) return this.storage.commit(body,expectedRevision);
+      try { this.storage.setItem(DB_KEY,body); } catch (_) { fail('保存失败：存储空间不足或浏览器限制；此次操作未生效，请先导出备份'); }
     }
     transaction(change) {
+      if(this.pending)return this.pending.then(()=>this.transaction(change));
       this.assertHealthy();
       const expectedRevision=this.baseRevision;
       if (this.currentRevision()!==expectedRevision) fail('数据已在其他标签页更新，请刷新页面后再操作');
       const draft=copy(this.value);
       const result=change(draft,this.today());
       draft.revision=expectedRevision+1;
-      this.persist(draft,expectedRevision); this.value=draft; this.baseRevision=draft.revision;
-      return result;
+      const saved=this.persist(draft,expectedRevision);
+      const commit=()=>{this.value=draft;this.baseRevision=draft.revision;return result;};
+      if(saved && typeof saved.then==='function') {
+        const pending=saved.then(commit);
+        this.pending=pending.then(()=>undefined,()=>undefined);
+        const settled=this.pending;
+        settled.then(()=>{if(this.pending===settled)this.pending=null;});
+        return pending;
+      }
+      return commit();
     }
     resetCorrupt() {
       if (!this.corruptRaw) return false;
-      if (typeof this.storage.removeItem==='function') this.storage.removeItem(DB_KEY);
-      this.value=emptyDB(); this.baseRevision=0; this.corruptRaw=''; this.corruptError=''; return true;
+      const saved=typeof this.storage.removeItem==='function'?this.storage.removeItem(DB_KEY):undefined;
+      const commit=()=>{this.value=emptyDB();this.baseRevision=0;this.corruptRaw='';this.corruptError='';return true;};
+      return saved && typeof saved.then==='function' ? saved.then(commit) : commit();
     }
     user() { return this.corruptRaw ? null : this.value.users.find(u=>u.id===this.value.session)||null; }
     requireUser(db=this.value) { const u=db.users.find(u=>u.id===db.session); if (!u) fail('请先登录'); return u.id; }

@@ -1,42 +1,62 @@
 # 边贝边记
 
-本地运行的英语单词学习应用，支持单词录入、联网查词、分阶段学习、复习日程和 JSON 备份迁移。
+Windows 本地英语单词学习客户端，使用 **Rust + Tauri 2 + SQLite**。支持单词录入、联网查词、D1/D2/D3 分阶段学习、到期复习及 JSON 备份迁移。界面由客户端内嵌 WebView2 渲染，运行 exe 无需 Node.js、浏览器页面或本地 HTTP 服务；学习引擎仍为共享 JavaScript。
 
-## 启动
+## 使用桌面客户端
 
-需要 Node.js 18 或更高版本，无需安装第三方依赖。
+双击 `边贝边记.exe`，或运行安装程序后从开始菜单打开。需要 Windows 10/11 x64 和 Microsoft Edge WebView2 Runtime；安装程序可下载缺失的 WebView2。
 
-Windows 下双击 `启动.cmd`，或在项目目录运行：
+- 学习状态保存在 `%APPDATA%\app.bianbei.bianji\learning.sqlite3`，使用 SQLite 事务写入。
+- 单次写入成功后才更新界面；写入失败时保留原状态。
+- 保留最近三次数据库副本供故障恢复；正常迁移仍建议主动导出 JSON 到其他磁盘。
+- 导出使用 Windows 保存对话框，删除和覆盖使用原生确认框。
+- 重复打开程序会激活已有窗口，避免多实例同时修改。
+- 查词由 Rust 访问固定词典源，需要网络，无需 API Key。学习状态只存本机，没有云同步。
+
+**从旧网页版迁移：** 在原来使用的浏览器中导出 JSON 备份；在桌面客户端创建本地账号，然后打开「我的 → 恢复备份 / 合并词库」。支持 v3/v4/v5；不会自动读取原浏览器数据。两种运行方式的数据各自独立。
+
+## 编译桌面版
+
+开发环境需要 Node.js 20+、Rust stable MSVC、Visual Studio C++ Build Tools 和 WebView2。
 
 ```sh
-node server.cjs --open
+npm ci
+npm run desktop:build
 ```
 
-浏览器访问 <http://localhost:18120/>，使用期间保持服务运行。
+输出：
 
-学习数据保存在浏览器中。请继续使用相同浏览器、地址和端口，并通过应用的「我的 → 导出备份」保存学习数据；Git 仓库不会自动备份浏览器内的学习进度。
+- `src-tauri/target/release/bianbei-bianji.exe`：主程序，前端资源内嵌。
+- `src-tauri/target/release/bundle/nsis/`：Windows 安装包。
 
-详细操作和迁移说明见 [打开与迁移说明.txt](打开与迁移说明.txt)。
-
-## 目录
-
-- `app.js`、`engine.js`、`server.cjs`：应用、学习引擎与本地服务。
-- `assets/`：本地静态资源。
-- `tests/`：现有测试与夹具。
-- `.github/workflows/validate.yml`：GitHub Actions 自动检查。
-- `原始源码/`：原始源码存档。
-- `evidence/`、`evidence-round2/`：已有验收资料。
+开发运行：`npm run desktop:dev`。准备脚本只复制实际运行资源，不把 `.git`、源码存档和验收资料打进客户端。
 
 ## 测试
 
 ```sh
-npm test
-```
-
-语法检查：
-
-```sh
 npm run check
+npm test
+cargo test --manifest-path src-tauri/Cargo.toml
+# 完成 release 构建后验证真实客户端（隔离测试数据，不显示窗口）
+npm run desktop:test
 ```
 
-浏览器测试需要本机安装 Chrome 或 Edge。
+JavaScript 回归包含旧版学习行为、桌面异步写入回滚、串行保存和备份迁移；Rust 测试验证 SQLite 事务、修订冲突、重置存档及词典解析。现有浏览器回归需要本机 Chrome/Edge，没有浏览器时会跳过；不将跳过记为浏览器验收通过。
+
+使用实际 WebView2 客户端的冒烟测试还会退出并重新启动程序，验证账号、词库、答错反馈和正式阶段结算。
+
+GitHub Actions 执行网页业务检查与 Windows Rust 桌面构建。
+
+## 旧版浏览器运行方式
+
+保留 `启动.cmd` 和 `node server.cjs --open` 便于旧用户导出备份。仍访问 <http://localhost:18120/>；此模式数据保存在浏览器，必须保持相同地址、端口和浏览器。
+
+## 目录
+
+- `src-tauri/`：Rust 桌面入口、SQLite 存储、词典查询和打包配置。
+- `desktop.js`：前端与 Rust 的调用桥接。
+- `app.js`、`engine.js`：界面与共享学习引擎。
+- `scripts/prepare-desktop.cjs`：打包静态资源。
+- `tests/`：回归测试和夹具。
+- `CHANGELOG.md`：版本记录。
+- `原始源码/`、`evidence/`、`evidence-round2/`：历史存档。

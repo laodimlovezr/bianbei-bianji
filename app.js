@@ -1,14 +1,18 @@
 /* 边贝边记 · 本地版。业务状态与校验统一由 engine.js 提供。 */
-(function () {
+(async function () {
   'use strict';
   const E = window.Wordisle;
   const $ = selector => document.querySelector(selector);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const state = {modal:null,auth:'login',level:0,query:'',wordStatus:'all',wordLevel:'all',wordPage:1,error:'',busy:false};
   let store;
-  try { store = new E.Store(localStorage); }
+  const desktop=window.BianbeiDesktop;
+  let desktopDirectory='';
+  const askConfirm=message=>desktop?desktop.confirm(message):Promise.resolve(confirm(message));
+  try { store = new E.Store(desktop?await desktop.storage():localStorage); if(desktop)desktopDirectory=await desktop.invoke('data_directory'); }
   catch (error) {
-    $('#app').innerHTML='<div class="auth"><img class="auth-logo" src="assets/dog.svg" alt=""><h2>本地数据尚未载入</h2><p class="notice error">'+esc(error.message)+'</p><p class="help">现有数据保持原样。请保留浏览器数据，关闭浏览器的存储限制后刷新；若有备份，可在新的独立浏览器档案中注册后恢复。</p></div>';
+    const guidance=desktop?'现有数据保持原样。请关闭客户端后重试，并检查应用数据目录是否可读写。请勿直接删除数据库；如需恢复，先保留整个数据目录。':'现有数据保持原样。请保留浏览器数据，关闭浏览器的存储限制后刷新；若有备份，可在新的独立浏览器档案中注册后恢复。';
+    $('#app').innerHTML='<div class="auth"><img class="auth-logo" src="assets/dog.svg" alt=""><h2>本地数据尚未载入</h2><p class="notice error">'+esc(error.message||String(error))+'</p><p class="help">'+guidance+'</p></div>';
     return;
   }
   const db = () => store.value;
@@ -20,7 +24,7 @@
   let toastTimer;
   function toast(message) { const el=$('#toast'); el.textContent=message; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),4000); }
   function failure(error) { state.error=error.message || String(error); render(); toast(state.error); }
-  function act(fn) { try { state.error=''; return fn(); } catch (e) { failure(e); return false; } }
+  function act(fn) { try { state.error=''; const result=fn();return result?.then?result.catch(e=>{failure(e);return false;}):result; } catch (e) { failure(e); return false; } }
   function go(to) {state.modal=null;state.error='';if(location.hash===to) render();else location.hash=to;}
   const ICON = {
     home:'<path d="M3 11 12 3l9 8M5 10v11h14V10"/>',all:'<path d="M4 6h16M4 12h16M4 18h12"/>',
@@ -36,15 +40,17 @@
   }
   function field(name,label,value='',options='') { return '<label class="field-label">'+label+'<input class="field" name="'+name+'" value="'+esc(value)+'" '+options+'></label>'; }
   function recoveryView() {
-    return '<div class="auth"><img class="auth-logo" src="assets/dog.svg" alt=""><h2>本地数据需要恢复</h2><p class="auth-sub">当前浏览器中的学习数据库无法读取，原始内容仍保留在本机。</p><p class="notice error" role="alert">'+esc(store.corruptError||'数据格式错误')+'</p><div class="stack">'+button('下载原始数据副本','downloadCorrupt','ghost block')+button('清除损坏数据并重新开始','resetCorrupt','danger block')+'</div><p class="help">如果已有 JSON 备份，请先下载原始数据副本，再清除损坏数据、重新注册本地账号，最后从「我的 → 恢复备份」导入。清除只影响当前浏览器的边贝边记数据。</p></div>';
+    const place=desktop?'客户端':'浏览器';
+    return '<div class="auth"><img class="auth-logo" src="assets/dog.svg" alt=""><h2>本地数据需要恢复</h2><p class="auth-sub">当前'+place+'中的学习数据库无法读取，原始内容仍保留在本机。</p><p class="notice error" role="alert">'+esc(store.corruptError||'数据格式错误')+'</p><div class="stack">'+button('下载原始数据副本','downloadCorrupt','ghost block')+button('清除损坏数据并重新开始','resetCorrupt','danger block')+'</div><p class="help">如果已有 JSON 备份，请先保存原始数据副本，再重置并创建本地账号，通过「我的 → 恢复备份」导入。重置会影响当前'+place+'中的所有本地账号；桌面版还会保留数据库恢复副本。</p></div>';
   }
   function authView() {
     const reg=state.auth==='reg';
-    return '<div class="auth"><img class="auth-logo" src="assets/dog.svg" alt="黑白小狗"><h2>'+(reg?'创建本地账号':'欢迎回来')+'</h2><p class="auth-sub">'+(reg?'注册仅用于区分本机进度，不发送短信':'登录这台浏览器里的账号，继续今天的关卡')+'</p>'+
+    const note=desktop?'桌面版 · 数据保存在本机应用目录，无云同步。旧网页版用户请先导出 JSON 备份，再在客户端创建账号并恢复；不会自动读取浏览器。':'仅保存在此浏览器，无云同步。手机号和密码不上传；本地账号不是加密保险箱，请勿存放敏感资料。换地址、端口或浏览器会使用另一份本地数据。';
+    return '<div class="auth"><img class="auth-logo" src="assets/dog.svg" alt="黑白小狗"><h2>'+(reg?'创建本地账号':'欢迎回来')+'</h2><p class="auth-sub">'+(reg?'注册仅用于区分本机进度，不发送短信':'登录本机账号，继续今天的关卡')+'</p>'+
       (state.error?'<p class="notice error" role="alert">'+esc(state.error)+'</p>':'')+'<form data-form="'+(reg?'reg':'login')+'" class="auth-form">'+
       field('phone','手机号','','type="tel" maxlength="11" autocomplete="tel" required')+field('pw','密码（至少6位）','','type="password" minlength="6" autocomplete="'+(reg?'new-password':'current-password')+'" required')+
       (reg?field('pw2','再次输入密码','','type="password" autocomplete="new-password" required'):'')+'<button class="btn primary block" type="submit" '+(state.busy?'disabled':'')+'>'+(reg?'注册并开始':'登录')+'</button></form><p class="small" style="text-align:center">'+
-      (reg?'已有账号？':'还没有账号？')+'<a href="#" data-act="authMode">'+(reg?'直接登录':'注册一个')+'</a></p><div class="notice" style="margin-top:26px">仅保存在此浏览器，无云同步。手机号和密码不上传；本地账号不是加密保险箱，请勿存放敏感资料。换地址、端口或浏览器会使用另一份本地数据。</div></div>';
+      (reg?'已有账号？':'还没有账号？')+'<a href="#" data-act="authMode">'+(reg?'直接登录':'注册一个')+'</a></p><div class="notice" style="margin-top:26px">'+note+'</div></div>';
   }
   function wordRow(w,withLevel=true) {
     const tags=[];
@@ -116,7 +122,8 @@
     const bytes=new Blob([JSON.stringify(db())]).size,limit=5*1024*1024,percent=Math.round(bytes/limit*100);
     return {bytes,percent,label:bytes<1024*1024?(bytes/1024).toFixed(0)+' KB':(bytes/1024/1024).toFixed(2)+' MB'};
   }
-  function formatCorruptDownload() {
+  async function formatCorruptDownload() {
+    if(desktop){const saved=await desktop.exportFile('边贝边记原始数据.json',store.corruptRaw);toast(saved?'原始数据已保存':'已取消保存');return;}
     const blob=new Blob([store.corruptRaw],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download='边贝边记损坏数据-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);toast('已请求下载原始数据副本');
   }
@@ -131,7 +138,7 @@
     return shell('<div class="card card-pad row"><img src="assets/dog.svg" alt="" style="width:54px"><div><b>'+esc(user().phone.replace(/(\d{3})\d{4}(\d{4})/,'$1****$2'))+'</b><p class="small muted">本地账号 · 无云同步</p></div></div><div class="section-title">学习设置</div><div class="list"><button class="list-item" data-act="cap"><div class="grow">每关词数<div class="sub">已封关或已开始的词表保持不变</div></div><span class="val">'+prefs().levelSize+' 词 ›</span></button><button class="list-item" data-act="limits"><div class="grow">每日新词上限<div class="sub">0 表示今天只复习，不限制录词</div></div><span class="val">'+prefs().dailyNewLimit+' 词 ›</span></button><button class="list-item" data-act="limits"><div class="grow">每批复习词数<div class="sub">只限制本批，不清除剩余到期或错词</div></div><span class="val">'+prefs().reviewBatchSize+' 词 ›</span></button><button class="list-item" data-act="levels"><div class="grow">阶段日程<div class="sub">正式完成日期、解锁日期与旧版迁移标记</div></div><span class="val arrow"></span></button></div><div class="section-title">数据与备份</div><div class="list">'+
       [['export','导出备份','含词库、日程、进度、设置、复习、统计和中途练习'],['backup','恢复备份 / 合并词库','恢复需确认覆盖；合并仅新增词条，不累计日志'],['clear','清空当前账号词库','删除词库、日程和练习统计，其他本地账号不受影响'],['logout','退出登录','数据仍保留在此浏览器']].map(([a,t,sub])=>'<button class="list-item" data-act="'+a+'"><div class="grow">'+t+'<div class="sub">'+sub+'</div></div><span class="val arrow"></span></button>').join('')+'</div>'+
       (prefs().migrationNote?'<div class="notice" style="margin-top:16px"><b>旧版迁移 · '+prefs().migratedOn+'</b><p>'+esc(prefs().migrationNote)+'</p></div>':'')+
-      '<div class="notice '+(storage.percent>=80?'error':'')+'" style="margin-top:16px"><b>本地存储占用约 '+storage.label+'</b><p>按常见浏览器 5 MB localStorage 上限估算，当前约 '+storage.percent+'%。'+(storage.percent>=80?'数据较多，请立即导出备份并考虑清理旧答题记录。':'请定期导出备份，避免浏览器清理站点数据。')+'</p></div><div class="notice" style="margin-top:16px"><b>仅本机保存，请定期导出</b><p>请始终用 http://localhost:18120/ 打开；不同主机名、端口、浏览器各自独立。若来自豆包网页，先在原网页导出 v3 备份，再在这里恢复。不会读取或合并其他站点的数据。</p><p>联网查词依赖公共词典/翻译服务，可能超时或有跨域、额度限制；请核对释义和词性。音频依赖网络或系统语音，离线可用性取决于浏览器和已安装的英语音色。</p><p>原缺失的狗图片已用本地 SVG 小狗替代，并非恢复原图。无云、社交、积分或 AI 生成功能。</p></div>','我的','me');
+      (desktop?'<div class="notice" style="margin-top:16px"><b>桌面版 0.4.0 · 数据约 '+storage.label+'</b><p>数据已保存到本机 SQLite 数据库，关闭程序后继续保留。</p><p class="tiny">'+esc(desktopDirectory)+'</p><p>旧网页版请先导出 JSON，再从上方恢复。更新安装不会主动清理数据，请定期导出到其他磁盘。</p><p>查词和词典音频需要网络；系统朗读取决于已安装的英语语音。</p></div>':'<div class="notice '+(storage.percent>=80?'error':'')+'" style="margin-top:16px"><b>本地存储占用约 '+storage.label+'</b><p>按常见浏览器 5 MB localStorage 上限估算，当前约 '+storage.percent+'%。'+(storage.percent>=80?'数据较多，请立即导出备份并考虑清理旧答题记录。':'请定期导出备份，避免浏览器清理站点数据。')+'</p></div><div class="notice" style="margin-top:16px"><b>仅本机保存，请定期导出</b><p>请始终用 http://localhost:18120/ 打开；不同主机名、端口、浏览器各自独立。若来自豆包网页，先在原网页导出 v3 备份，再在这里恢复。不会读取或合并其他站点的数据。</p><p>联网查词依赖公共词典/翻译服务，可能超时或有跨域、额度限制；请核对释义和词性。音频依赖网络或系统语音，离线可用性取决于浏览器和已安装的英语音色。</p><p>原缺失的狗图片已用本地 SVG 小狗替代，并非恢复原图。无云、社交、积分或 AI 生成功能。</p></div>') ,'我的','me');
   }
   function studyView() {
     const s=study();
@@ -188,6 +195,7 @@
     if(!u) { $('#app').innerHTML=authView();return; }
     const route=(location.hash||'#/home').replace(/^#\/?/,'').split('/')[0];
     $('#app').innerHTML=(route==='study'?studyView():route==='all'?allView():route==='stats'?statsView():route==='me'?meView():homeView())+modalView();
+    if(route==='all')renderAllResults();
   }
   async function hashPassword(pw,salt,stored) {
     const alg=stored?.startsWith('plain:')?'plain':'pbkdf2';
@@ -244,6 +252,7 @@
   }
   // 优先同源固定上游接口：服务端聚合有道/百度/MyMemory/Free Dictionary，避免跨域和失效代理。
   async function lookupSources(key) {
+    if(desktop)return desktop.lookup(key);
     try {
       const data=await jsonFetch('/api/lookup?term='+encodeURIComponent(key),12000);
       if(!data || typeof data!=='object')throw new Error('bad response');
@@ -283,7 +292,7 @@
       if(missing.includes('phonetic') && phonetic)patch.phonetic=phonetic;
       if(missing.includes('audio') && audio)patch.audio=audio;
       if(!Object.keys(patch).length){if(!quiet)toast('未取得可用释义；请手动编辑补全，联网词典可能受限');return 0;}
-      const result=act(()=>store.editWord(id,patch));
+      const result=await act(async()=>await store.editWord(id,patch));
       if(result===false)return 0;
       if(!quiet){opts.deferRender?renderIfIdle():render();toast('已补充可用词典字段；请核对释义与词性');}
       return Object.keys(patch).length;
@@ -307,16 +316,20 @@
     };
     if(w.audio){const audio=new Audio(w.audio);audio.play().catch(tts);}else tts();
   }
-  function exportData() {
-    const payload=store.exportBackup(),blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  async function exportData() {
+    const payload=store.exportBackup();
+    if(desktop){const saved=await desktop.exportFile('边贝边记备份-'+store.today()+'.json',JSON.stringify(payload,null,2));toast(saved?'备份已保存':'已取消保存');return;}
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download='边贝边记备份-'+store.today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);toast('已请求下载备份，请在浏览器下载列表确认文件');
   }
-  document.addEventListener('click',event=>{
+  document.addEventListener('click',async event=>{
     const el=event.target.closest('[data-act]');if(!el)return;
     const a=el.dataset.act;
     if(a==='mask' && event.target.closest('.sheet'))return;
     event.preventDefault();
-    act(()=>{
+    if(state.busy)return;
+    state.busy=true;
+    await act(async()=>{
       switch(a){
         case 'go':go(el.dataset.to);break;
         case 'home':go('#/home');break;
@@ -325,36 +338,37 @@
         case 'edit':state.modal={type:'edit',id:el.dataset.id};render();break;
         case 'close':case 'mask':state.modal=null;render();break;
         case 'wordPage':state.wordPage=Number(el.dataset.page)||1;renderAllResults();break;
-        case 'downloadCorrupt':formatCorruptDownload();break;
-        case 'resetCorrupt':if(confirm('清除当前浏览器中损坏的边贝边记数据并重新开始？如果没有 JSON 备份，原学习进度可能无法恢复。')){store.resetCorrupt();render();}break;
+        case 'downloadCorrupt':await formatCorruptDownload();break;
+        case 'resetCorrupt':if(await askConfirm('清除当前浏览器中损坏的边贝边记数据并重新开始？如果没有 JSON 备份，原学习进度可能无法恢复。')){await store.resetCorrupt();render();}break;
         case 'pickLevel':state.level=Number(el.dataset.level);go('#/home');break;
-        case 'seal':store.seal(Number(el.dataset.level));render();toast('已封关，按日程解锁');break;
-        case 'today':store.startToday();if(study())go('#/study');else render();break;
-        case 'stage':if(study() && !(study().phase==='quota' && Number(el.dataset.stage)>1)){store.resume();go('#/study');break;}store.startStage(Number(el.dataset.level),Number(el.dataset.stage));go('#/study');break;
-        case 'review':if(study() && study().phase!=='quota'){store.resume();go('#/study');break;}store.startReview();go('#/study');break;
-        case 'resume':store.resume();go('#/study');break;
+        case 'seal':await store.seal(Number(el.dataset.level));render();toast('已封关，按日程解锁');break;
+        case 'today':await store.startToday();if(study())go('#/study');else render();break;
+        case 'stage':if(study() && !(study().phase==='quota' && Number(el.dataset.stage)>1)){await store.resume();go('#/study');break;}await store.startStage(Number(el.dataset.level),Number(el.dataset.stage));go('#/study');break;
+        case 'review':if(study() && study().phase!=='quota'){await store.resume();go('#/study');break;}await store.startReview();go('#/study');break;
+        case 'resume':await store.resume();go('#/study');break;
         case 'saveExit':go('#/home');toast('练习已保存，可从今日学习继续');break;
-        case 'oldFirst':{const p=E.todayPlan(db(),user().id,store.today()),old=p.tasks.find(t=>t.stage>1 && t.status==='ready');if(E.dueWords(db(),user().id,store.today()).some(w=>E.learningFields(w).meaning && E.learningFields(w).pos))store.startReview();else if(old)store.startStage(old.level,old.stage);else{toast('暂无可做的旧阶段或复习，原新词队列继续保留');break;}go('#/study');break;}
-        case 'restart':if(confirm('重排本批从头再练？首轮统计、已扣新词额度与历史答案保留，已答词再次作答算重试。')){store.restartStudy();go('#/study');}break;
-        case 'reveal':store.reveal();render();break;
-        case 'self':store.answer({ok:el.dataset.ok==='1'});render();break;
-        case 'next':store.next();render();break;
-        case 'finish':{const result=store.finishStudy(el.dataset.session);go('#/home');toast(result.mode==='review'?'本批结束，剩余到期与错词保留':result.stageDone?'阶段已记录，后续按自然日解锁':'D1 本批已记录，整关未完成；按额度继续');break;}
-        case 'finishContinue':{const {next}=store.continueToday(el.dataset.session);go(next?'#/study':'#/home');if(!next)toast(E.todayPlan(db(),user().id,store.today()).message);break;}
-        case 'key':{const w=wordById(el.dataset.id);store.editWord(w.id,{key:!w.key});render();break;}
+        case 'oldFirst':{const p=E.todayPlan(db(),user().id,store.today()),old=p.tasks.find(t=>t.stage>1 && t.status==='ready');if(E.dueWords(db(),user().id,store.today()).some(w=>E.learningFields(w).meaning && E.learningFields(w).pos))await store.startReview();else if(old)await store.startStage(old.level,old.stage);else{toast('暂无可做的旧阶段或复习，原新词队列继续保留');break;}go('#/study');break;}
+        case 'restart':if(await askConfirm('重排本批从头再练？首轮统计、已扣新词额度与历史答案保留，已答词再次作答算重试。')){await store.restartStudy();go('#/study');}break;
+        case 'reveal':await store.reveal();render();break;
+        case 'self':await store.answer({ok:el.dataset.ok==='1'});render();break;
+        case 'next':await store.next();render();break;
+        case 'finish':{const result=await store.finishStudy(el.dataset.session);go('#/home');toast(result.mode==='review'?'本批结束，剩余到期与错词保留':result.stageDone?'阶段已记录，后续按自然日解锁':'D1 本批已记录，整关未完成；按额度继续');break;}
+        case 'finishContinue':{const {next}=await store.continueToday(el.dataset.session);go(next?'#/study':'#/home');if(!next)toast(E.todayPlan(db(),user().id,store.today()).message);break;}
+        case 'key':{const w=wordById(el.dataset.id);await store.editWord(w.id,{key:!w.key});render();break;}
         case 'speak':speak(el.dataset.id);break;
         case 'lookup':lookup(el.dataset.id).catch(failure);break;
-        case 'delete':if(confirm('删除这个词条？已统计的历史答题次数保留。')){store.deleteWord(el.dataset.id);state.modal=null;render();}break;
-        case 'export':exportData();break;
-        case 'logout':store.logout();state.level=0;state.auth='login';go('#/home');break;
-        case 'clear':if(confirm('清空当前账号的全部词条、日程和练习统计？请先导出备份。')){store.clear();state.level=0;go('#/home');}break;
+        case 'delete':if(await askConfirm('删除这个词条？已统计的历史答题次数保留。')){await store.deleteWord(el.dataset.id);state.modal=null;render();}break;
+        case 'export':await exportData();break;
+        case 'logout':await store.logout();state.level=0;state.auth='login';go('#/home');break;
+        case 'clear':if(await askConfirm('清空当前账号的全部词条、日程和练习统计？请先导出备份。')){await store.clear();state.level=0;go('#/home');}break;
       }
     });
+    state.busy=false;
   });
   document.addEventListener('submit',async event=>{
     const form=event.target,kind=form.dataset.form;if(!kind)return;event.preventDefault();
     if(state.busy)return;
-    const fd=new FormData(form);state.error='';
+    const fd=new FormData(form);state.error='';state.busy=true;
     try{
       if(kind==='login'||kind==='reg'){
         state.busy=true;const phone=String(fd.get('phone')).replace(/\D/g,''),pw=String(fd.get('pw'));
@@ -363,33 +377,33 @@
         if(kind==='reg'){
           if(pw!==fd.get('pw2'))throw new Error('两次密码不一致');
           const salt=Array.from(crypto.getRandomValues(new Uint8Array(8))).map(b=>b.toString(16).padStart(2,'0')).join('');
-          store.register({id:E.uid('u'),phone,salt,hash:await hashPassword(pw,salt),name:'学习者',created:store.today()});
+          await store.register({id:E.uid('u'),phone,salt,hash:await hashPassword(pw,salt),name:'学习者',created:store.today()});
         }else{
           const u=db().users.find(u=>u.phone===phone);if(!u)throw new Error('这个手机号尚未在此浏览器注册');
-          if(await hashPassword(pw,u.salt,u.hash)!==u.hash)throw new Error('密码不正确');store.login(u.id);
+          if(await hashPassword(pw,u.salt,u.hash)!==u.hash)throw new Error('密码不正确');await store.login(u.id);
         }
         state.level=0;state.busy=false;go('#/home');render();return;
       }
       if(kind==='add'){
-        const p=String(fd.get('term')).split('|').map(s=>s.trim()),ids=store.addWords([{term:p[0],meaning:p[1]||'',posCn:p[2]||''}]);
+        const p=String(fd.get('term')).split('|').map(s=>s.trim()),ids=await store.addWords([{term:p[0],meaning:p[1]||'',posCn:p[2]||''}]);
         state.level=ids.length?wordById(ids[0]).level:state.level;render();$('#composerInput')?.focus();
         if(!ids.length)toast('这个词已在当前词库中');else if(autoGaps(wordById(ids[0])).length)lookup(ids[0],{deferRender:true}).catch(failure);
-      }else if(kind==='answer'){store.answer({answer:String(fd.get('ans')||''),pos:String(fd.get('pos')||'')});render();}
+      }else if(kind==='answer'){await store.answer({answer:String(fd.get('ans')||''),pos:String(fd.get('pos')||'')});render();}
       else if(kind==='edit'){
-        store.editWord(form.dataset.id,{term:String(fd.get('term')),meaning:String(fd.get('meaning')),posCn:String(fd.get('posCn')),targetMeaning:String(fd.get('targetMeaning')),targetPos:String(fd.get('targetPos')),phonetic:String(fd.get('phonetic')),example:String(fd.get('example')),key:fd.get('key')==='on'});
+        await store.editWord(form.dataset.id,{term:String(fd.get('term')),meaning:String(fd.get('meaning')),posCn:String(fd.get('posCn')),targetMeaning:String(fd.get('targetMeaning')),targetPos:String(fd.get('targetPos')),phonetic:String(fd.get('phonetic')),example:String(fd.get('example')),key:fd.get('key')==='on'});
         state.modal=null;render();toast('已保存');
       }else if(kind==='words'){
         const rows=parseRows(fd.get('text'));if(!rows.length)throw new Error('没有解析到单词');
         const invalid=rows.filter(r=>!validImportTerm(r.term));if(invalid.length)throw new Error('有 '+invalid.length+' 行不是合法英文单词或短语，请先修正');
-        const ids=store.addWords(rows);state.modal=null;state.level=ids.length?wordById(ids[0]).level:state.level;render();toast('新增 '+ids.length+' 词，跳过重复 '+(rows.length-ids.length)+' 词');
+        const ids=await store.addWords(rows);state.modal=null;state.level=ids.length?wordById(ids[0]).level:state.level;render();toast('新增 '+ids.length+' 词，跳过重复 '+(rows.length-ids.length)+' 词');
         if(ids.length)lookupMissing(ids).catch(failure);
-      }else if(kind==='cap'){store.setLevelSize(Number(fd.get('n')));state.modal=null;render();toast('设置已保存');}
-      else if(kind==='limits'){store.setLimits(Number(fd.get('daily')),Number(fd.get('batch')));if(location.hash==='#/study')store.resume();state.modal=null;render();toast('限额已保存，已见题和历史额度保留');}
+      }else if(kind==='cap'){await store.setLevelSize(Number(fd.get('n')));state.modal=null;render();toast('设置已保存');}
+      else if(kind==='limits'){await store.setLimits(Number(fd.get('daily')),Number(fd.get('batch')));if(location.hash==='#/study')await store.resume();state.modal=null;render();toast('限额已保存，已见题和历史额度保留');}
       else if(kind==='backup'){
         const file=fd.get('file');if(!file?.size)throw new Error('请选择 JSON 备份');if(file.size>25000000)throw new Error('备份超过25MB');
         const raw=await file.text(),data=E.parseBackup(raw,store.today()),mode=String(fd.get('mode'));
-        if(mode==='restore'&&!confirm('将用备份的 '+data.words.length+' 个词、日程、设置和统计覆盖当前账号。'+(data.user.phone!==user().phone?'来源为另一手机号，请确认这是你要恢复的词库。':'')+'确认覆盖？'))return;
-        const result=store.importBackup(raw,mode);state.modal=null;state.level=0;state.query='';render();toast(result.restored?'已恢复全部备份状态；本地登录密码不变':'已合并新增 '+result.added+' 词；当前日程和统计保持不变');
+        if(mode==='restore'&&!await askConfirm('将用备份的 '+data.words.length+' 个词、日程、设置和统计覆盖当前账号。'+(data.user.phone!==user().phone?'来源为另一手机号，请确认这是你要恢复的词库。':'')+'确认覆盖？'))return;
+        const result=await store.importBackup(raw,mode);state.modal=null;state.level=0;state.query='';render();toast(result.restored?'已恢复全部备份状态；本地登录密码不变':'已合并新增 '+result.added+' 词；当前日程和统计保持不变');
       }
     }catch(e){failure(e);}finally{state.busy=false;}
   });

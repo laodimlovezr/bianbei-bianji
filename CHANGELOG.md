@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- Added a Windows desktop application using Rust and Tauri 2.
+- Added SQLite transactions with revision checks and retained recovery snapshots.
+- Moved desktop dictionary requests to Rust with fixed upstream URLs and bounded concurrency.
+- Added native backup saving and confirmation dialogs, plus single-instance startup.
+- Preserved v3/v4/v5 JSON import and the shared learning engine.
+- Added desktop persistence, failure rollback, serialization and migration regression tests.
+
 ## 0.3.0
 
 - Added a recovery screen for unreadable local data.
