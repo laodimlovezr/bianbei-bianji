@@ -1,0 +1,25 @@
+{
+  "name": "边贝边记 · 背单词",
+  "short_name": "边贝边记",
+  "description": "安静的背单词工具，一关分三天",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#f5efe3",
+  "theme_color": "#f5efe3",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "开始背单词", "short_name": "背单词", "url": "./#/home" },
+    { "name": "打卡记录", "short_name": "打卡", "url": "./#/stats" }
+  ]
+}

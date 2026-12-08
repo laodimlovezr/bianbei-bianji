@@ -1,0 +1,154 @@
+[
+  {
+    "phase": "record",
+    "name": "隔离档案注册，空首页没有假任务",
+    "passed": true
+  },
+  {
+    "phase": "record-after",
+    "name": "页面编辑保留原释义并保存目标义项/词性/例句",
+    "passed": true
+  },
+  {
+    "phase": "settings-done",
+    "name": "每日新词与复习批次设置独立显示",
+    "passed": true
+  },
+  {
+    "phase": "resume",
+    "name": "今日D1按额度只取一词且只扣本题",
+    "passed": true
+  },
+  {
+    "phase": "resume",
+    "name": "刷新保留同题及已显示的目标答案",
+    "passed": true
+  },
+  {
+    "phase": "resume-tail",
+    "name": "保存退出/刷新/今日继续保持同会话",
+    "passed": true
+  },
+  {
+    "phase": "resume-tail",
+    "name": "反馈刷新保留首轮错误与剩余重试",
+    "passed": true
+  },
+  {
+    "phase": "resume-tail",
+    "name": "结算页刷新首轮0/1、重试1、额度仍1",
+    "passed": true
+  },
+  {
+    "phase": "resume-tail",
+    "name": "分批D1不提前完成整关，额度满后今日入口停止",
+    "passed": true
+  },
+  {
+    "phase": "resume-tail",
+    "name": "提高额度后继续剩余新词而非重复第一词",
+    "passed": true
+  },
+  {
+    "phase": "resume-tail",
+    "name": "所有词做完才记正式D1日，D2自然日仍锁",
+    "passed": true
+  },
+  {
+    "phase": "review-tail",
+    "name": "恢复v5到期/旧阶段，新词0仍有今日任务",
+    "passed": true
+  },
+  {
+    "phase": "review-tail",
+    "name": "今日优先到期复习，复习批次1词",
+    "passed": true
+  },
+  {
+    "phase": "review-tail",
+    "name": "中译英未显示原英文例句/答案且有明确目标提示",
+    "passed": true
+  },
+  {
+    "phase": "review-tail",
+    "name": "可选提示挖空不泄漏当前目标词",
+    "passed": true
+  },
+  {
+    "phase": "review-tail",
+    "name": "差一字母严格判错，反馈展示收录例句",
+    "passed": true
+  },
+  {
+    "phase": "review-tail",
+    "name": "结算继续下一批，剩余到期词未清空",
+    "passed": true
+  },
+  {
+    "phase": "review-tail",
+    "name": "到期清完自动转已解锁旧D2，不被0新词阻止",
+    "passed": true
+  },
+  {
+    "phase": "review-tail",
+    "name": "旧阶段结算后零新词不生成新D1",
+    "passed": true
+  },
+  {
+    "phase": "backup",
+    "name": "导出按钮触发浏览器真实JSON下载",
+    "passed": true
+  },
+  {
+    "phase": "backup",
+    "name": "实际导出内容经页面重复恢复不加词/日志/事件，设置及目标字段保留",
+    "passed": true
+  },
+  {
+    "phase": "backup",
+    "name": "备份前真实页面词条保持目标义项与例句",
+    "passed": true
+  },
+  {
+    "phase": "backup",
+    "name": "取消恢复覆盖不改数据",
+    "passed": true
+  },
+  {
+    "phase": "backup",
+    "name": "D3作答前无目标词义/词性/例句泄漏",
+    "passed": true
+  },
+  {
+    "phase": "backup",
+    "name": "英语音色数量（未将听到发音作为通过项）",
+    "englishVoices": 0,
+    "heard": false
+  },
+  {
+    "phase": "backup",
+    "name": "D3严格词性别名通过，反馈显示目标义项与原例句",
+    "passed": true
+  },
+  {
+    "phase": "backup-tail",
+    "name": "坏目标义项字段导入原子失败，页面报错",
+    "passed": true
+  },
+  {
+    "phase": "backup-tail",
+    "name": "布局1280无横向溢出/破图",
+    "passed": true,
+    "broken": 0,
+    "scroll": 1265,
+    "width": 1280
+  },
+  {
+    "phase": "backup-tail",
+    "name": "布局390无横向溢出/破图",
+    "passed": true,
+    "broken": 0,
+    "scroll": 390,
+    "width": 390
+  }
+]

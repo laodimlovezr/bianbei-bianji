@@ -1,0 +1,369 @@
+/* 边贝边记 · 本地版。业务状态与校验统一由 engine.js 提供。 */
+(function () {
+  'use strict';
+  const E = window.Wordisle;
+  const $ = selector => document.querySelector(selector);
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const state = {modal:null,auth:'login',level:0,query:'',error:'',busy:false};
+  let store;
+  try { store = new E.Store(localStorage); }
+  catch (error) {
+    $('#app').innerHTML='<div class="auth"><img class="auth-logo" src="assets/dog.svg" alt=""><h2>本地数据尚未载入</h2><p class="notice error">'+esc(error.message)+'</p><p class="help">现有数据保持原样。请保留浏览器数据，关闭浏览器的存储限制后刷新；若有备份，可在新的独立浏览器档案中注册后恢复。</p></div>';
+    return;
+  }
+  const db = () => store.value;
+  const user = () => store.user();
+  const words = () => E.wordsOf(db(),user().id);
+  const prefs = () => db().prefs[user().id];
+  const study = () => db().studies[user().id] || null;
+  const wordById = id => words().find(w=>w.id===id);
+  let toastTimer;
+  function toast(message) { const el=$('#toast'); el.textContent=message; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),4000); }
+  function failure(error) { state.error=error.message || String(error); render(); toast(state.error); }
+  function act(fn) { try { state.error=''; return fn(); } catch (e) { failure(e); return false; } }
+  function go(to) {state.modal=null;state.error='';if(location.hash===to) render();else location.hash=to;}
+  const ICON = {
+    home:'<path d="M3 11 12 3l9 8M5 10v11h14V10"/>',all:'<path d="M4 6h16M4 12h16M4 18h12"/>',
+    stats:'<path d="M5 20V10M12 20V4M19 20v-7"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+  };
+  const icon = type => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[type]+'</svg>';
+  const button = (label,action,cls='primary',attrs='') => '<button class="btn '+cls+'" data-act="'+action+'" '+(['finish','finishContinue'].includes(action)?'data-session="'+esc(study()?.id)+'" ':'')+attrs+'>'+label+'</button>';
+  function shell(body,title,tab) {
+    return '<div class="app"><header class="topbar"><img class="brand-mark" src="assets/dog.svg" alt=""><h1>'+title+'</h1>'+
+      (tab==='home'?button('第 '+(state.level||1)+' 关 ▾','levels','sm ghost'):'')+'</header><main class="page">'+
+      (state.error?'<div class="notice error" role="alert">'+esc(state.error)+'</div>':'')+body+'</main><nav class="tabbar"><div class="tabbar-inner">'+
+      [['home','首页'],['all','单词'],['stats','统计'],['me','我的']].map(([k,label])=>'<button class="tab '+(tab===k?'active':'')+'" data-act="go" data-to="#/'+k+'" aria-label="'+label+'">'+icon(k)+'<span>'+label+'</span></button>').join('')+'</div></nav></div>';
+  }
+  function field(name,label,value='',options='') { return '<label class="field-label">'+label+'<input class="field" name="'+name+'" value="'+esc(value)+'" '+options+'></label>'; }
+  function authView() {
+    const reg=state.auth==='reg';
+    return '<div class="auth"><img class="auth-logo" src="assets/dog.svg" alt="黑白小狗"><h2>'+(reg?'创建本地账号':'欢迎回来')+'</h2><p class="auth-sub">'+(reg?'注册仅用于区分本机进度，不发送短信':'登录这台浏览器里的账号，继续今天的关卡')+'</p>'+
+      (state.error?'<p class="notice error" role="alert">'+esc(state.error)+'</p>':'')+'<form data-form="'+(reg?'reg':'login')+'" class="auth-form">'+
+      field('phone','手机号','','type="tel" maxlength="11" autocomplete="tel" required')+field('pw','密码（至少6位）','','type="password" minlength="6" autocomplete="'+(reg?'new-password':'current-password')+'" required')+
+      (reg?field('pw2','再次输入密码','','type="password" autocomplete="new-password" required'):'')+'<button class="btn primary block" type="submit" '+(state.busy?'disabled':'')+'>'+(reg?'注册并开始':'登录')+'</button></form><p class="small" style="text-align:center">'+
+      (reg?'已有账号？':'还没有账号？')+'<a href="#" data-act="authMode">'+(reg?'直接登录':'注册一个')+'</a></p><div class="notice" style="margin-top:26px">仅保存在此浏览器，无云同步。手机号和密码不上传；本地账号不是加密保险箱，请勿存放敏感资料。换地址、端口或浏览器会使用另一份本地数据。</div></div>';
+  }
+  function wordRow(w,withLevel=true) {
+    const tags=[];
+    const requiredD3=(prefs().schedules[w.level].d3Ids || []).includes(w.id);
+    if(withLevel) tags.push('第 '+w.level+' 关');
+    if(w.key) tags.push('重点');
+    if(w.unresolved) tags.push('待重学');
+    else if((!requiredD3 || w.stage>=3) && E.stable(w,store.today())) tags.push('稳定掌握');
+    else if(w.stage>=2 && (!requiredD3 || w.stage>=3)) tags.push('阶段已练');
+    else if(w.stage) tags.push('已练 Day '+w.stage);
+    return '<div class="word-row" id="row-'+esc(w.id)+'"><span class="dot '+(w.stage>=2?'done':'')+'"></span><div class="main"><div class="t">'+esc(w.term)+' '+tags.map(t=>'<span class="pill">'+t+'</span>').join('')+'</div>'+
+      '<div class="ph">'+esc([w.phonetic,w.posCn].filter(Boolean).join(' · '))+'</div><div class="m">'+esc(w.meaning||'请编辑补全释义')+'</div>'+
+      '<div class="ph">本轮目标：'+esc([E.learningFields(w).pos,E.learningFields(w).meaning||'待补充'].filter(Boolean).join(' · '))+'</div><div class="example small">'+(w.example?esc(w.example):'暂无例句，可点编辑补充')+'</div>'+
+      (w.seen?'<div class="ph">'+(w.unresolved?'待重学 · ':'下次复习 ')+esc(w.due)+'</div>':'')+'</div><div class="side">'+
+      '<button class="mini" data-act="key" data-id="'+esc(w.id)+'" aria-label="'+(w.key?'取消':'标为')+'重点 '+esc(w.term)+'">'+(w.key?'★':'☆')+'</button>'+
+      '<button class="mini" data-act="speak" data-id="'+esc(w.id)+'" aria-label="朗读 '+esc(w.term)+'">♪</button><button class="mini" data-act="edit" data-id="'+esc(w.id)+'" aria-label="编辑 '+esc(w.term)+'">✎</button></div></div>';
+  }
+  function homeView() {
+    const u=user().id,today=store.today(),p=prefs(),ls=E.levelsOf(db(),u,today),target=E.targetLevel(db(),u),plan=E.todayPlan(db(),u,today),tasks=plan.tasks,due=E.dueWords(db(),u,today),s=study()||db().parkedStudies[u];
+    if(!state.level) state.level=target;
+    const list=E.inLevel(db(),u,state.level),pending=ls.find(l=>!l.ready);
+    const taskHTML=tasks.map(t=>'<button class="task-card '+t.status+'" data-act="stage" data-level="'+t.level+'" data-stage="'+t.stage+'" '+(t.status==='done'?'disabled':'')+'><span class="task-badge">D'+t.stage+'</span><span class="task-main"><span class="task-title">第 '+t.level+' 关 · Day '+t.stage+'</span><span class="task-sub">'+
+      ['','英 → 中','中 → 英','听写 + 词性（重点词）'][t.stage]+' · '+(t.status==='done'?'已完成 ':'剩余 ')+t.count+' 词'+(t.stage===1 && t.status==='ready'?' / 本批 '+t.batchCount+' 词':'')+'<br>'+esc(t.reason)+'</span></span><span class="task-side">'+(t.status==='done'?'✓':t.status==='ready'?'开始':t.status==='blocked'?'待补全':t.status==='limit'?'额度已满':'待解锁')+'</span></button>').join('');
+    const activeNew=s?.mode==='d1'?s.queue.filter(id=>!wordById(id)?.stage).length:0;
+    const body='<section class="today-card"><div class="between"><h2>今日学习</h2><span class="tiny muted">'+today+'</span></div><div class="grid-3 today-counts"><div><b>'+Math.max(plan.newCount,activeNew)+'</b><span>新词待练</span></div><div><b>'+plan.stageCount+'</b><span>已解锁旧阶段</span></div><div><b>'+plan.dueCount+'</b><span>到期 / 重学词</span></div></div><p class="small">今日首次新词 '+plan.quota.used+' / '+plan.quota.limit+'，还可开始 '+plan.quota.remaining+' 词；旧阶段 '+plan.stageWords+' 词。</p><p class="small muted">'+esc(plan.message)+'</p>'+button(s?'继续今日学习':plan.next?'一键开始今日学习':'今日暂无可开始项','today','primary block',plan.next?'':'disabled')+
+      (s?'<p class="tiny help">'+(s.phase==='quota'?'新词额度暂停 · ':s.phase==='summary'?'结果已保存，等待结算 · ':'')+'首轮已完成 '+s.first.length+' / '+s.items.length+' · 剩余 '+s.queue.length+' 词 · 重试 '+(s.attempts-s.first.length)+' 次。刷新、退出、重开均保留。</p>':'')+'</section>'+
+      (due.length?'<button class="task-card review" data-act="review"><span class="task-badge">↻</span><span class="task-main"><span class="task-title">到期复习 · '+due.length+' 词</span><span class="task-sub">含待重学 '+due.filter(w=>w.unresolved).length+' 词 · 每批 '+p.reviewBatchSize+' 词，余词继续保留</span></span><span class="task-side">开始</span></button>':'')+
+      '<div class="section-title">阶段单独入口</div>'+taskHTML+
+      (!tasks.length?'<div class="empty-task">'+esc(plan.message)+'</div>':'')+
+      (pending?'<div class="wait-card"><img class="wait-dog" src="assets/dog.svg" alt=""><div class="wait-main"><div class="wait-title">第 '+pending.level+' 关还在攒词</div><div class="wait-sub">'+pending.total+' / '+p.levelSize+' 词；或按当前词数封关</div></div>'+button('用这 '+pending.total+' 词封关','seal','sm ghost','data-level="'+pending.level+'"')+'</div>':'')+
+      '<p class="tiny muted help">D2 在本关 D1 正式完成次日解锁，D3 再隔一日。下一关 D1 在上一关 D1 完成次日解锁；缺席后可接着做。关卡完成不等于长期掌握。</p>'+
+      '<form class="composer" data-form="add" autocomplete="off" style="margin-top:20px"><input id="composerInput" name="term" aria-label="录入单词" placeholder="单词 | 释义 | 词性" autocapitalize="none" spellcheck="false"><button class="go" type="submit" aria-label="收录">＋</button></form><p class="hint-line">收录到第 '+target+' 关 · 缺少释义、音标、词性或音频会自动联网补全，已有内容保留</p>'+
+      '<div class="between" style="margin:22px 2px 4px"><span class="small muted">第 '+state.level+' 关 · '+list.length+' 词</span>'+button('批量导入','importWords','sm ghost')+'</div>'+
+      (list.length?list.map(w=>wordRow(w,false)).join(''):'<div class="empty"><img src="assets/dog.svg" alt="" style="width:120px"><div>这一关还是空的</div><p class="small">从上方录入单词，也可批量导入词表</p></div>');
+    return shell(body,'边贝边记','home');
+  }
+  function allView() {
+    const list=filteredWords();
+    return shell('<div class="row"><input class="field" id="allSearch" aria-label="搜索单词或释义" placeholder="搜索单词或释义" value="'+esc(state.query)+'">'+button('导入','importWords','ghost')+'</div><div class="section-title" id="allCount">共 '+list.length+' 个词</div><div id="allRows">'+wordListHtml(list)+'</div>','单词','all');
+  }
+  function filteredWords() {
+    const q=state.query.toLowerCase();
+    return words().filter(w=>!q || (w.term+' '+w.meaning+' '+w.targetMeaning+' '+w.example).toLowerCase().includes(q)).sort((a,b)=>a.level-b.level || a.created.localeCompare(b.created));
+  }
+  function wordListHtml(list) { return list.length?list.map(w=>wordRow(w)).join(''):'<div class="empty small">还没有匹配的词</div>'; }
+  function statsView() {
+    const st=E.statsOf(db(),user().id,store.today()),max=Math.max(1,...st.days.map(d=>d.count));
+    const metric=(n,label)=>'<div class="stat-mini"><div class="n">'+n+'</div><div class="t">'+label+'</div></div>';
+    return shell('<div class="grid-3">'+metric(st.total,'总词数')+metric(st.doneLevels+' / '+st.levels,'关卡完成')+metric(st.stable,'稳定掌握')+'</div><div class="section-title">阶段与复习</div><div class="grid-3">'+metric(st.practiced,'所需阶段已练')+metric(st.due,'待复习（含重学）')+metric(st.unresolved,'待解决错词')+'</div><div class="section-title">练习记录</div><div class="grid-3">'+metric(st.sessions,'练习次数')+metric(st.answers,'答题次数（含重试）')+metric(st.retries,'重试次数')+'</div><div class="card card-pad" style="margin-top:14px"><b>首轮正确率 '+(st.first?Math.round(100*st.firstCorrect/st.first)+'%':'—')+'</b><p class="small muted">'+st.firstCorrect+' / '+st.first+' 题；一个词在同一练习中仅首次回答计入，重试不抬高正确率。恢复同一练习不新增练习次数。</p><p class="tiny muted">旧版汇总答题 '+st.legacyAnswers+' 次另行保留，因没有逐题证据，不计入首轮正确率或稳定掌握。</p></div>'+
+      '<div class="card card-pad" style="margin-top:14px"><div class="between"><b>近7天答题次数</b><span class="small muted">连续 '+st.streak+' 天</span></div><div class="chart">'+st.days.map(d=>'<div class="col"><div class="lb">'+d.count+'</div><div class="bar '+(!d.count?'zero':'')+'" style="height:'+Math.max(2,Math.round(d.count/max*80))+'%"></div><div class="lb">'+d.date.slice(5)+'</div></div>').join('')+'</div></div><div class="notice" style="margin-top:14px"><b>口径</b><p>阶段已练：普通词完成 D2，重点词还需练 D3。正式阶段可在首轮完成后结算，错词仍留在重学/到期队列。</p><p>稳定掌握：最近一次错误之后，在至少3个不同自然日完成到期复习并首答正确，当前间隔至少15天、尚未再到期且无待重学。阶段完成或当天反复答对不算稳定掌握。</p><p>练习次数以产生至少一道回答的独立练习计；题数包含重试，首轮题数按每练习每词一次计。</p></div>','统计','stats');
+  }
+  function meView() {
+    return shell('<div class="card card-pad row"><img src="assets/dog.svg" alt="" style="width:54px"><div><b>'+esc(user().phone.replace(/(\d{3})\d{4}(\d{4})/,'$1****$2'))+'</b><p class="small muted">本地账号 · 无云同步</p></div></div><div class="section-title">学习设置</div><div class="list"><button class="list-item" data-act="cap"><div class="grow">每关词数<div class="sub">已封关或已开始的词表保持不变</div></div><span class="val">'+prefs().levelSize+' 词 ›</span></button><button class="list-item" data-act="limits"><div class="grow">每日新词上限<div class="sub">0 表示今天只复习，不限制录词</div></div><span class="val">'+prefs().dailyNewLimit+' 词 ›</span></button><button class="list-item" data-act="limits"><div class="grow">每批复习词数<div class="sub">只限制本批，不清除剩余到期或错词</div></div><span class="val">'+prefs().reviewBatchSize+' 词 ›</span></button><button class="list-item" data-act="levels"><div class="grow">阶段日程<div class="sub">正式完成日期、解锁日期与旧版迁移标记</div></div><span class="val arrow"></span></button></div><div class="section-title">数据与备份</div><div class="list">'+
+      [['export','导出备份','含词库、日程、进度、设置、复习、统计和中途练习'],['backup','恢复备份 / 合并词库','恢复需确认覆盖；合并仅新增词条，不累计日志'],['clear','清空当前账号词库','删除词库、日程和练习统计，其他本地账号不受影响'],['logout','退出登录','数据仍保留在此浏览器']].map(([a,t,sub])=>'<button class="list-item" data-act="'+a+'"><div class="grow">'+t+'<div class="sub">'+sub+'</div></div><span class="val arrow"></span></button>').join('')+'</div>'+
+      (prefs().migrationNote?'<div class="notice" style="margin-top:16px"><b>旧版迁移 · '+prefs().migratedOn+'</b><p>'+esc(prefs().migrationNote)+'</p></div>':'')+
+      '<div class="notice" style="margin-top:16px"><b>仅本机保存，请定期导出</b><p>请始终用 http://localhost:18120/ 打开；不同主机名、端口、浏览器各自独立。若来自豆包网页，先在原网页导出 v3 备份，再在这里恢复。不会读取或合并其他站点的数据。</p><p>联网查词依赖公共词典/翻译服务，可能超时或有跨域、额度限制；请核对释义和词性。音频依赖网络或系统语音，离线可用性取决于浏览器和已安装的英语音色。</p><p>原缺失的狗图片已用本地 SVG 小狗替代，并非恢复原图。无云、社交、积分或 AI 生成功能。</p></div>','我的','me');
+  }
+  function studyView() {
+    const s=study();
+    if(!s) return shell('<div class="empty">没有进行中的练习</div>'+button('回到首页','home','primary block'),'练习','home');
+    const title=s.mode==='review'?'到期复习':'第 '+s.level+' 关 · Day '+s.mode.slice(1);
+    const firstCorrect=s.first.filter(r=>r.ok).length,canFinish=s.mode==='review' || s.first.length===s.items.length;
+    const header='<div class="study-top"><button class="icon-btn" data-act="pause" aria-label="退出与重新开始">‹</button><div class="track"><i style="width:'+(s.items.length?Math.round(s.first.length/s.items.length*100):100)+'%"></i></div><span class="count">首轮 '+s.first.length+' / '+s.items.length+'</span></div><div class="progress-note small muted">'+title+' · 已自动保存 · 剩余 '+s.queue.length+' 词</div>';
+    let body='';
+    if(s.phase==='quota') {
+      const quota=E.newQuota(db(),user().id,store.today());
+      body='<div class="word-card"><h2>今日新词额度已满</h2><p class="help">已开始 '+quota.used+' / '+quota.limit+' 词。下一道未见新词仍保留在原队列，未显示、未扣额；明天或提高上限后继续。</p>'+button('检查额度并继续','resume','primary block')+button('调整学习限额','limits','ghost block')+button('保存并退出','saveExit','ghost block')+'</div>';
+      body+=button('先做旧阶段 / 复习（保留新词队列）','oldFirst','ghost block');
+    } else if(s.phase==='summary') {
+      body='<div class="done-wrap" style="padding-top:20px"><img src="assets/dog.svg" alt=""><h2>本批练习结束</h2><div class="done-stats"><div><b>'+firstCorrect+' / '+s.first.length+'</b><div class="tiny muted">首轮答对</div></div><div><b>'+(s.attempts-s.first.length)+'</b><div class="tiny muted">重试次数</div></div><div><b>'+s.queue.length+'</b><div class="tiny muted">待答 / 重学</div></div></div><p class="small muted">'+(s.mode==='d1'?'D1 分批不提前完成整关；所有词练完才记录正式完成日。':'首轮成绩保持不变，未解决错词仍留待复习。')+'</p>'+button('结算并继续今日学习','finishContinue','primary block')+button('完成并返回首页','finish','ghost block')+'</div>';
+    } else if(s.phase==='feedback') {
+      const w=wordById(s.last.wid),f=w?E.learningFields(w):null;
+      body='<div class="word-card"><div class="'+(s.last.ok?'feedback-ok':'feedback-no')+'">'+(s.last.ok?'✓ 答对了':'✗ 再记一下')+(s.last.retry?' · 重试':'')+'</div>'+(w?'<div class="word-term">'+esc(w.term)+'</div><div class="word-phonetic">'+esc(w.phonetic)+'</div><div class="answer-line">目标：'+esc([f.pos,f.meaning].filter(Boolean).join(' · '))+'</div>'+exampleHTML(w):'<p>此词条已删除，历史答题与首轮统计保留。</p>')+(!s.last.ok&&s.last.input?'<div class="answer-line muted">你写的是：'+esc(s.last.input)+'</div>':'')+(!s.last.ok?'<p class="tiny muted">错词已保存，在本批其余词之后轮转重学；重试不抬高首轮成绩。</p>':'')+'</div><div class="summary-actions">'+button(s.queue.length?'继续下一题':'查看结果','next','primary block')+
+        (canFinish && s.queue.length?button(s.mode==='review'?'结算本批并继续今日学习':'结算首轮并继续今日学习','finishContinue','ghost block'):'')+'</div>';
+    } else if(s.phase==='ask' && (!E.learningFields(wordById(s.queue[0])).meaning || s.mode!=='d1' && !E.learningFields(wordById(s.queue[0])).pos)) {
+      body='<div class="word-card"><h2>当前词条待补全</h2><p>请补全目标词义；中译英和听写还需词性。当前队列仍已保存。</p>'+button('编辑当前词条','edit','primary block','data-id="'+s.queue[0]+'"')+button('保存并退出','saveExit','ghost block')+'</div>';
+    } else {
+      const w=wordById(s.queue[0]),kind=s.mode==='review'?'d2':s.mode,retry=s.first.some(r=>r.wid===w.id),prompt=E.promptOf(w,kind);
+      body='<div class="word-card"><span class="pill">'+(retry?'错词重学 · ':'首轮 · ')+({'d1':'看英文想中文','d2':'看中文默写英文','d3':'听发音写英文 + 词性'}[kind])+'</span>';
+      if(kind==='d1') body+='<div class="word-term" style="margin-top:20px">'+esc(w.term)+'</div><div class="word-phonetic">'+esc(w.phonetic)+'</div>'+button('♪ 朗读','speak','ghost sm','data-id="'+w.id+'"')+(s.revealed?'<div class="answer"><div class="meaning">'+esc(prompt.meaning)+'</div><div class="pos">'+esc(prompt.pos)+'</div>'+exampleHTML(w)+'</div>':'<div class="reveal-hint">先回想当前目标词义，再显示答案</div>')+'</div>'+(s.revealed?'<div class="grade-bar" style="grid-template-columns:1fr 1fr">'+button('不认识','self','g1 grade','data-ok="0"')+button('认识','self','g3 grade','data-ok="1"')+'</div>':button('显示中文','reveal','primary block'));
+      else {
+        body+=kind==='d3'?'<button class="listen-btn" data-act="speak" data-id="'+w.id+'" aria-label="播放题目发音">♪</button><p class="reveal-hint">先确认听到了发音，再提交；答案及例句在反馈显示</p>':'<div class="answer meaning" style="font-size:27px;font-weight:700">'+esc(prompt.meaning)+'</div><div class="word-phonetic">'+esc(prompt.pos)+'</div><p class="tiny muted">默写当前收录的词 / 目标义项；同义词不自动判对。</p>'+(prompt.hint?'<details class="example-hint"><summary>查看挖空例句提示</summary><p>'+esc(prompt.hint)+'</p></details>':'<p class="tiny muted">'+(w.example?'例句保留在答案反馈显示':'暂无例句，可在词表编辑补充')+'</p>');
+        body+='<form class="quiz-box" data-form="answer" autocomplete="off">'+field('ans','英文单词','','autocapitalize="none" autocorrect="off" spellcheck="false" required')+(kind==='d3'?field('pos','词性，如 noun / 名词','','required'):'')+'<button class="btn primary block" type="submit">提交</button></form></div>';
+      }
+      if(canFinish) body+='<div class="summary-actions">'+button(s.mode==='review'?'结束本批，余词继续待复习':'结算首轮，未解决错词留待重学','finish','ghost block')+'</div>';
+    }
+    return '<div class="study">'+(state.error?'<div class="notice error" role="alert">'+esc(state.error)+'</div>':'')+header+body+'<p class="session-metric">首轮已完成 '+s.first.length+' / '+s.items.length+'，答对 '+firstCorrect+' · 重试 '+(s.attempts-s.first.length)+' 次 · 剩余 '+s.queue.length+' 词<br>退出会保存；个人重点不影响到期或重学义务。</p></div>';
+  }
+  function exampleHTML(w) {return '<div class="example">'+(w.example?'<span class="tiny muted">收录例句</span><p>'+esc(w.example)+'</p>':'<p class="small muted">暂无例句，可在词表编辑补充。</p>')+'</div>';}
+  function modalView() {
+    if(!state.modal) return '';
+    const m=state.modal;let body='';
+    if(m.type==='edit') {
+      const w=wordById(m.id);if(!w) return '';
+      body='<h3>编辑 '+esc(w.term)+'</h3><form data-form="edit" data-id="'+w.id+'" class="stack">'+field('term','单词',w.term,'maxlength="40" required')+field('meaning','收录释义（保留原词义）',w.meaning)+field('posCn','收录词性，如 名词 / 动词',w.posCn)+field('targetMeaning','本轮目标词义（留空沿用收录释义）',w.targetMeaning)+field('targetPos','本轮目标词性（留空沿用收录词性）',w.targetPos)+'<p class="tiny muted">可指定一个学习义项；中文提示并非唯一同义表达，判题仅接受当前英文词条，大小写和空格归一化，差字母仍算错。</p>'+field('phonetic','音标',w.phonetic)+field('example','例句（仅使用你收录的内容）',w.example)+'<label class="small"><input name="key" type="checkbox" '+(w.key?'checked':'')+'> 个人重点（不影响到期/重学义务）</label><button class="btn primary block" type="submit">保存</button>'+button('联网重新查词','lookup','soft block','data-id="'+w.id+'"')+button('删除词条','delete','danger block','data-id="'+w.id+'"')+'</form>';
+    } else if(m.type==='importWords') body='<h3>批量导入词表</h3><form data-form="words" class="stack"><p class="small muted">每行：单词 | 释义 | 音标 | 例句 | 词性。支持 Tab、CSV、竖线。规范化单词后去重；缺少释义、音标、词性或音频会自动联网补全，已有内容保留。</p><label class="field-label">词表<textarea class="field" name="text" required placeholder="apple | 苹果 | /ˈæpəl/ | | 名词"></textarea></label><label class="field-label">选择词表文件<input id="wordFile" type="file" accept=".txt,.csv,.tsv"></label><button class="btn primary block" type="submit">导入词表</button></form>';
+    else if(m.type==='cap') body='<h3>每关单词数</h3><form data-form="cap" class="stack">'+field('n','5—200 个词',prefs().levelSize,'type="number" min="5" max="200" required')+'<p class="tiny muted">已有正式练习与封关词表保持不变。</p><button class="btn primary block" type="submit">保存设置</button></form>';
+    else if(m.type==='limits') body='<h3>学习限额</h3><form data-form="limits" class="stack">'+field('daily','每日新词上限（0—200）',prefs().dailyNewLimit,'type="number" min="0" max="200" required')+field('batch','每批复习词数（1—30）',prefs().reviewBatchSize,'type="number" min="1" max="30" required')+'<p class="small muted">新词按本地自然日首次显示 D1 的不同词计，不按录入数、答题或重试计。0 只暂停未见新词；旧阶段与复习不受影响。降低上限保留已见题及进度，未见题到明天或提高后继续。复习批次设置从下一批生效。</p><button class="btn primary block" type="submit">保存限额</button></form>';
+    else if(m.type==='pause') body='<h3>退出与重新开始</h3><p class="help">本题、反馈、首轮成绩和剩余队列已自动保存。保存退出后可从首页继续同一练习。</p><div class="stack">'+button('保存并退出','saveExit','primary block')+button('继续当前练习','close','ghost block')+button('本批从头再练（保留首轮统计）','restart','ghost block')+'</div><p class="tiny muted">从头再练只重排本批队列，不清除首次新词额度或历史答案；已答词再次作答算重试。</p>';
+    else if(m.type==='backup') body='<h3>恢复备份 / 合并词库</h3><form data-form="backup" class="stack"><label class="import-choice"><input type="radio" name="mode" value="restore" checked><span>恢复备份<small>覆盖当前账号的词库、日程、进度、设置、复习、统计和中途队列；保留本地登录密码，导入前再次确认。支持 v3 / v4 / v5，新版含首次新词事件与目标义项。</small></span></label><label class="import-choice"><input type="radio" name="mode" value="merge"><span>合并词库<small>仅新增未重复词条，含收录词义、目标义项及例句；按当前设置分关。保留当前设置、日程、统计和练习，不合并来源进度。同一备份可重复操作。</small></span></label><label class="field-label">JSON 备份文件<input type="file" name="file" accept=".json,application/json" required></label><p class="tiny muted">完整校验通过后一次保存，坏文件不改数据。覆盖前建议先导出。</p><button class="btn primary block" type="submit">读取并导入</button></form>';
+    else if(m.type==='levels') {
+      const ls=E.levelsOf(db(),user().id,store.today());
+      body='<h3>关卡与正式日程</h3>'+(ls.length?ls.map(l=>'<div class="card card-pad" style="margin-bottom:10px"><div class="between"><b>第 '+l.level+' 关 · '+l.total+' 词</b>'+button('查看词表','pickLevel','sm ghost','data-level="'+l.level+'"')+'</div><p class="tiny muted">'+[1,2,3].map(n=>{const s=l.schedule['d'+n];return 'D'+n+'：'+(s.skipped?'无重点词，免考':s.doneOn?'正式完成 '+s.doneOn:s.legacyDone?'旧版已练，日期未知':s.availableOn?'最早 '+s.availableOn:'等待前一阶段');}).join('<br>')+'</p><span class="pill">'+(l.completed?'关卡阶段已完成':l.ready?'已成关':'攒词中')+'</span></div>').join(''):'<p class="small muted">尚未录词</p>');
+    }
+    return '<div class="sheet-mask" data-act="mask"><section class="sheet" role="dialog" aria-modal="true" aria-label="'+esc({'edit':'编辑单词','importWords':'批量导入','cap':'每关词数','limits':'学习限额','pause':'退出与重新开始','backup':'导入备份','levels':'阶段日程'}[m.type])+'"><button class="icon-btn" data-act="close" aria-label="关闭弹层" style="display:block;margin-left:auto">×</button>'+body+'</section></div>';
+  }
+  function render() {
+    const u=user();
+    if(!u) { $('#app').innerHTML=authView();return; }
+    const route=(location.hash||'#/home').replace(/^#\/?/,'').split('/')[0];
+    $('#app').innerHTML=(route==='study'?studyView():route==='all'?allView():route==='stats'?statsView():route==='me'?meView():homeView())+modalView();
+  }
+  async function hashPassword(pw,salt,stored) {
+    const alg=stored?.startsWith('plain:')?'plain':'pbkdf2';
+    if(alg==='pbkdf2') {
+      if(!crypto.subtle) throw new Error('请从 localhost 启动地址打开，再登录');
+      const enc=new TextEncoder(),key=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
+      const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:120000,hash:'SHA-256'},key,256);
+      return 'pbkdf2:'+Array.from(new Uint8Array(bits)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    }
+    let s=salt+':'+pw+':wordisle',h=0x811c9dc5>>>0;
+    for(let r=0;r<128;r++){for(let i=0;i<s.length;i++){h=(h^s.charCodeAt(i))>>>0;h=Math.imul(h,16777619)>>>0;h=((h<<13)|(h>>>19))>>>0;}s=h.toString(16)+s;}
+    return 'plain:'+(h>>>0).toString(16).padStart(8,'0')+s.length.toString(16);
+  }
+  function splitLine(line,sep) {
+    const out=[];let current='',quoted=false;
+    for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(quoted && line[i+1]==='"'){current+='"';i++;}else quoted=!quoted;}else if(c===sep&&!quoted){out.push(current.trim());current='';}else current+=c;}
+    out.push(current.trim());return out;
+  }
+  function parseRows(text) {
+    return String(text).split(/\r?\n/).filter(l=>l.trim()&&!l.trim().startsWith('#')).map(line=>{
+      const p=splitLine(line,line.includes('\t')?'\t':line.includes('|')?'|':',');
+      return {term:E.normalizeTerm(p[0]),meaning:p[1]||'',phonetic:p[2]||'',example:p[3]||'',posCn:p[4]||''};
+    }).filter((r,i)=>r.term && !(i===0 && /^(word|term|单词)$/i.test(r.term)));
+  }
+  const posMap={noun:'名词',verb:'动词',adjective:'形容词',adverb:'副词',preposition:'介词',pronoun:'代词',conjunction:'连词',interjection:'感叹词',article:'冠词',n:'名词',v:'动词',adj:'形容词',adv:'副词',prep:'介词',conj:'连词'};
+  async function jsonFetch(url,timeout=8000) {
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+    try{const r=await fetch(url,{signal:controller.signal,cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);return await r.json();}finally{clearTimeout(timer);}
+  }
+  // 旧路径：没有本地查词服务时（例如被其他静态服务器托管）直接请求两个仍支持跨域的公共接口。
+  // 已移除超时率很高的 allorigins 百度代理，避免回退时再空等 8 秒。
+  async function legacyLookup(key) {
+    const results=await Promise.all([
+      jsonFetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(key)).catch(()=>null),
+      jsonFetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(key)+'&langpair=en|zh-CN').catch(()=>null)
+    ]);
+    const entry=Array.isArray(results[0])?results[0][0]:null;
+    const translated=results[1]?.responseData?.translatedText||'';
+    const meaning=/\p{Script=Han}/u.test(translated)&&translated.length<120?translated:'';
+    const meanings=entry?.meanings||[];
+    const parts=[...new Set(meanings.map(m=>posMap[m.partOfSpeech]||m.partOfSpeech))].slice(0,4).join(' / ');
+    const phonetic=entry?.phonetic || entry?.phonetics?.find(p=>p.text)?.text || '';
+    const audio=entry?.phonetics?.find(p=>p.audio?.startsWith('https://'))?.audio || '';
+    return {meaning,posCn:parts,phonetic,audio};
+  }
+  // 优先同源固定上游接口：服务端聚合有道/百度/MyMemory/Free Dictionary，避免跨域和失效代理。
+  async function lookupSources(key) {
+    try {
+      const data=await jsonFetch('/api/lookup?term='+encodeURIComponent(key),12000);
+      if(!data || typeof data!=='object')throw new Error('bad response');
+      return {meaning:String(data.meaning||''),posCn:String(data.posCn||''),phonetic:String(data.phonetic||''),audio:String(data.audio||'')};
+    } catch(error) {
+      // 5xx 表示本机查词服务已尝试过全部上游，不再重复直连；404/网络错误才回退旧路径。
+      if(/^http 5/.test(String(error.message||'')))return {meaning:'',posCn:'',phonetic:'',audio:''};
+      return legacyLookup(key);
+    }
+  }
+  // 自动补全字段：与实际 lookup 写入的 patch 保持一致。en 只在备份数据中出现，
+  // 现有查词与界面都不产出该字段，纳入会为不可见字段反复请求，故不纳入。
+  const AUTO_FIELDS=['meaning','posCn','phonetic','audio'];
+  const autoGaps=w=>AUTO_FIELDS.filter(k=>!String(w?.[k]??'').trim());
+  const lookupBusy=new Set();
+  // 后台查词完成时不要重绘正在输入的弹层或录词框，避免丢掉尚未保存的手填内容。
+  function renderIfIdle() {
+    const a=document.activeElement;
+    if(state.modal || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;
+    render();
+  }
+  async function lookup(id,opts={}) {
+    const quiet=!!opts.quiet;
+    const w=wordById(id);if(!w)return 0;
+    if(lookupBusy.has(id))return 0;
+    if(!autoGaps(w).length){if(!quiet)toast('自动字段已完整，无需联网查词');return 0;}
+    const term=w.term,key=E.termKey(term);
+    lookupBusy.add(id);
+    if(!quiet)toast('正在联网查词…');
+    try {
+      const data=await lookupSources(key);
+      const current=wordById(id);if(!current || current.term!==term)return 0;
+      const meaning=data.meaning, parts=data.posCn, phonetic=data.phonetic, audio=data.audio;
+      const patch={},missing=autoGaps(current);
+      if(missing.includes('meaning') && meaning)patch.meaning=meaning;
+      if(missing.includes('posCn') && parts)patch.posCn=parts;
+      if(missing.includes('phonetic') && phonetic)patch.phonetic=phonetic;
+      if(missing.includes('audio') && audio)patch.audio=audio;
+      if(!Object.keys(patch).length){if(!quiet)toast('未取得可用释义；请手动编辑补全，联网词典可能受限');return 0;}
+      const result=act(()=>store.editWord(id,patch));
+      if(result===false)return 0;
+      if(!quiet){opts.deferRender?renderIfIdle():render();toast('已补充可用词典字段；请核对释义与词性');}
+      return Object.keys(patch).length;
+    } finally { lookupBusy.delete(id); }
+  }
+  // 批量导入后按词顺序查词：一次只跑一个词（每个词内部 3 个请求），已有字段不覆盖。
+  async function lookupMissing(ids) {
+    const pending=ids.filter(id=>autoGaps(wordById(id)).length);
+    if(!pending.length)return;
+    let patched=0;
+    for(const id of pending){try{patched+=await lookup(id,{quiet:true});}catch(_){/* 单个词失败不阻断其余词 */}}
+    if(!patched){toast('联网查词未取得可用字段；请手动编辑补全');return;}
+    renderIfIdle();
+    toast('已自动补充 '+patched+' 处词典信息；请核对释义与词性');
+  }
+  function speak(id) {
+    const w=wordById(id);if(!w)return;
+    const tts=()=>{
+      if(!window.speechSynthesis){toast('浏览器缺少朗读支持，请换用带英语语音的浏览器');return;}
+      try{speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(w.term);utterance.lang='en-US';utterance.rate=.85;const v=speechSynthesis.getVoices().find(v=>/^en[-_]/i.test(v.lang));if(v)utterance.voice=v;utterance.onerror=()=>toast('发音失败，请检查网络或系统英语音色；可退出保留本题');speechSynthesis.speak(utterance);}catch(e){toast('发音失败，请检查浏览器语音支持');}
+    };
+    if(w.audio){const audio=new Audio(w.audio);audio.play().catch(tts);}else tts();
+  }
+  function exportData() {
+    const payload=store.exportBackup(),blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='边贝边记备份-'+store.today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);toast('已请求下载备份，请在浏览器下载列表确认文件');
+  }
+  document.addEventListener('click',event=>{
+    const el=event.target.closest('[data-act]');if(!el)return;
+    const a=el.dataset.act;
+    if(a==='mask' && event.target.closest('.sheet'))return;
+    event.preventDefault();
+    act(()=>{
+      switch(a){
+        case 'go':go(el.dataset.to);break;
+        case 'home':go('#/home');break;
+        case 'authMode':state.auth=state.auth==='reg'?'login':'reg';state.error='';render();break;
+        case 'levels':case 'cap':case 'limits':case 'pause':case 'backup':case 'importWords':state.modal={type:a};render();break;
+        case 'edit':state.modal={type:'edit',id:el.dataset.id};render();break;
+        case 'close':case 'mask':state.modal=null;render();break;
+        case 'pickLevel':state.level=Number(el.dataset.level);go('#/home');break;
+        case 'seal':store.seal(Number(el.dataset.level));render();toast('已封关，按日程解锁');break;
+        case 'today':store.startToday();if(study())go('#/study');else render();break;
+        case 'stage':if(study() && !(study().phase==='quota' && Number(el.dataset.stage)>1)){store.resume();go('#/study');break;}store.startStage(Number(el.dataset.level),Number(el.dataset.stage));go('#/study');break;
+        case 'review':if(study() && study().phase!=='quota'){store.resume();go('#/study');break;}store.startReview();go('#/study');break;
+        case 'resume':store.resume();go('#/study');break;
+        case 'saveExit':go('#/home');toast('练习已保存，可从今日学习继续');break;
+        case 'oldFirst':{const p=E.todayPlan(db(),user().id,store.today()),old=p.tasks.find(t=>t.stage>1 && t.status==='ready');if(E.dueWords(db(),user().id,store.today()).some(w=>E.learningFields(w).meaning && E.learningFields(w).pos))store.startReview();else if(old)store.startStage(old.level,old.stage);else{toast('暂无可做的旧阶段或复习，原新词队列继续保留');break;}go('#/study');break;}
+        case 'restart':if(confirm('重排本批从头再练？首轮统计、已扣新词额度与历史答案保留，已答词再次作答算重试。')){store.restartStudy();go('#/study');}break;
+        case 'reveal':store.reveal();render();break;
+        case 'self':store.answer({ok:el.dataset.ok==='1'});render();break;
+        case 'next':store.next();render();break;
+        case 'finish':{const result=store.finishStudy(el.dataset.session);go('#/home');toast(result.mode==='review'?'本批结束，剩余到期与错词保留':result.stageDone?'阶段已记录，后续按自然日解锁':'D1 本批已记录，整关未完成；按额度继续');break;}
+        case 'finishContinue':{const {next}=store.continueToday(el.dataset.session);go(next?'#/study':'#/home');if(!next)toast(E.todayPlan(db(),user().id,store.today()).message);break;}
+        case 'key':{const w=wordById(el.dataset.id);store.editWord(w.id,{key:!w.key});render();break;}
+        case 'speak':speak(el.dataset.id);break;
+        case 'lookup':lookup(el.dataset.id).catch(failure);break;
+        case 'delete':if(confirm('删除这个词条？已统计的历史答题次数保留。')){store.deleteWord(el.dataset.id);state.modal=null;render();}break;
+        case 'export':exportData();break;
+        case 'logout':store.logout();state.level=0;state.auth='login';go('#/home');break;
+        case 'clear':if(confirm('清空当前账号的全部词条、日程和练习统计？请先导出备份。')){store.clear();state.level=0;go('#/home');}break;
+      }
+    });
+  });
+  document.addEventListener('submit',async event=>{
+    const form=event.target,kind=form.dataset.form;if(!kind)return;event.preventDefault();
+    if(state.busy)return;
+    const fd=new FormData(form);state.error='';
+    try{
+      if(kind==='login'||kind==='reg'){
+        state.busy=true;const phone=String(fd.get('phone')).replace(/\D/g,''),pw=String(fd.get('pw'));
+        if(!/^1[3-9]\d{9}$/.test(phone))throw new Error('请填11位手机号');
+        if(pw.length<6)throw new Error('密码至少6位');
+        if(kind==='reg'){
+          if(pw!==fd.get('pw2'))throw new Error('两次密码不一致');
+          const salt=Array.from(crypto.getRandomValues(new Uint8Array(8))).map(b=>b.toString(16).padStart(2,'0')).join('');
+          store.register({id:E.uid('u'),phone,salt,hash:await hashPassword(pw,salt),name:'学习者',created:store.today()});
+        }else{
+          const u=db().users.find(u=>u.phone===phone);if(!u)throw new Error('这个手机号尚未在此浏览器注册');
+          if(await hashPassword(pw,u.salt,u.hash)!==u.hash)throw new Error('密码不正确');store.login(u.id);
+        }
+        state.level=0;state.busy=false;go('#/home');render();return;
+      }
+      if(kind==='add'){
+        const p=String(fd.get('term')).split('|').map(s=>s.trim()),ids=store.addWords([{term:p[0],meaning:p[1]||'',posCn:p[2]||''}]);
+        state.level=ids.length?wordById(ids[0]).level:state.level;render();$('#composerInput')?.focus();
+        if(!ids.length)toast('这个词已在当前词库中');else if(autoGaps(wordById(ids[0])).length)lookup(ids[0],{deferRender:true}).catch(failure);
+      }else if(kind==='answer'){store.answer({answer:String(fd.get('ans')||''),pos:String(fd.get('pos')||'')});render();}
+      else if(kind==='edit'){
+        store.editWord(form.dataset.id,{term:String(fd.get('term')),meaning:String(fd.get('meaning')),posCn:String(fd.get('posCn')),targetMeaning:String(fd.get('targetMeaning')),targetPos:String(fd.get('targetPos')),phonetic:String(fd.get('phonetic')),example:String(fd.get('example')),key:fd.get('key')==='on'});
+        state.modal=null;render();toast('已保存');
+      }else if(kind==='words'){
+        const rows=parseRows(fd.get('text'));if(!rows.length)throw new Error('没有解析到单词');
+        const ids=store.addWords(rows);state.modal=null;state.level=ids.length?wordById(ids[0]).level:state.level;render();toast('新增 '+ids.length+' 词，跳过重复 '+(rows.length-ids.length)+' 词');
+        if(ids.length)lookupMissing(ids).catch(failure);
+      }else if(kind==='cap'){store.setLevelSize(Number(fd.get('n')));state.modal=null;render();toast('设置已保存');}
+      else if(kind==='limits'){store.setLimits(Number(fd.get('daily')),Number(fd.get('batch')));if(location.hash==='#/study')store.resume();state.modal=null;render();toast('限额已保存，已见题和历史额度保留');}
+      else if(kind==='backup'){
+        const file=fd.get('file');if(!file?.size)throw new Error('请选择 JSON 备份');if(file.size>25000000)throw new Error('备份超过25MB');
+        const raw=await file.text(),data=E.parseBackup(raw,store.today()),mode=String(fd.get('mode'));
+        if(mode==='restore'&&!confirm('将用备份的 '+data.words.length+' 个词、日程、设置和统计覆盖当前账号。'+(data.user.phone!==user().phone?'来源为另一手机号，请确认这是你要恢复的词库。':'')+'确认覆盖？'))return;
+        const result=store.importBackup(raw,mode);state.modal=null;state.level=0;state.query='';render();toast(result.restored?'已恢复全部备份状态；本地登录密码不变':'已合并新增 '+result.added+' 词；当前日程和统计保持不变');
+      }
+    }catch(e){failure(e);}finally{state.busy=false;}
+  });
+  function updateSearch(event) {
+    if(event.target.id!=='allSearch'||event.isComposing)return;
+    state.query=event.target.value;
+    const list=filteredWords();
+    $('#allCount').textContent='共 '+list.length+' 个词';
+    $('#allRows').innerHTML=wordListHtml(list);
+  }
+  document.addEventListener('input',updateSearch);
+  document.addEventListener('compositionend',updateSearch);
+  document.addEventListener('change',async event=>{
+    if(event.target.id!=='wordFile'||!event.target.files[0])return;
+    try{const file=event.target.files[0];if(file.size>2500000)throw new Error('词表文件超过2.5MB');$('textarea[name=text]').value=await file.text();toast('已读取，请确认后导入');}catch(e){failure(e);}
+  });
+  window.addEventListener('hashchange',()=>{state.modal=null;state.error='';render();window.scrollTo(0,0);});
+  // Recompute date-dependent task lists after midnight or returning to the tab.
+  let renderedDay=store.today();
+  function refreshDay(){if(store.today()!==renderedDay){renderedDay=store.today();if(location.hash==='#/study' && study()?.phase==='quota')act(()=>store.resume());render();}}
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDay();});
+  window.addEventListener('focus',refreshDay);
+  setInterval(refreshDay,30000);
+  render();
+})();

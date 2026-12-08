@@ -1,0 +1,111 @@
+{
+  "origin": "http://localhost:18120/#/me",
+  "checks": [
+    {
+      "name": "v3 old unresolved word is a visible due task",
+      "passed": true
+    },
+    {
+      "name": "unchecking personal focus preserves reps=0 relearning and due entry",
+      "passed": true,
+      "detail": {
+        "key": false,
+        "unresolved": true,
+        "reps": 0,
+        "dueTask": true
+      }
+    },
+    {
+      "name": "real downloaded v4 contains prefs, schedule, logs, events and pending state",
+      "passed": true,
+      "detail": {
+        "version": 4,
+        "events": 1,
+        "legacyReviews": 9,
+        "levelSize": 9
+      }
+    },
+    {
+      "name": "cancel overwrite leaves serialized database unchanged",
+      "passed": true
+    },
+    {
+      "name": "confirmed v4 restore retains 9-word setting and exact review counters",
+      "passed": true
+    },
+    {
+      "name": "repeat restore is idempotent",
+      "passed": true
+    },
+    {
+      "name": "repeat merge deduplicates words and keeps logs, events and settings",
+      "passed": true,
+      "detail": {
+        "merge1": 4,
+        "merge2": 4,
+        "legacyReviews": 9,
+        "events": 1
+      }
+    },
+    {
+      "name": "unsupported backup shows error and changes nothing",
+      "passed": true,
+      "detail": "仅支持 wordisle 版本3或4的备份"
+    },
+    {
+      "name": "four hash routes render their actual views",
+      "passed": true,
+      "detail": [
+        {
+          "hash": "#/all",
+          "heading": "单词"
+        },
+        {
+          "hash": "#/stats",
+          "heading": "统计"
+        },
+        {
+          "hash": "#/me",
+          "heading": "我的"
+        },
+        {
+          "hash": "#/home",
+          "heading": "边贝边记"
+        }
+      ]
+    },
+    {
+      "name": "desktop final layout has no overflow or broken images",
+      "passed": true,
+      "detail": {
+        "width": 1280,
+        "height": 900,
+        "overflow": false,
+        "brokenImages": 0
+      }
+    },
+    {
+      "name": "mobile final layout has no overflow or broken images",
+      "passed": true,
+      "detail": {
+        "width": 390,
+        "height": 844,
+        "overflow": false,
+        "brokenImages": 0
+      }
+    },
+    {
+      "name": "all stages complete shows correct empty state and retains due review",
+      "passed": true,
+      "detail": {
+        "correct": true,
+        "wrong": false,
+        "due": true
+      }
+    }
+  ],
+  "tts": {
+    "speechSynthesis": true,
+    "englishVoices": 0
+  }
+}

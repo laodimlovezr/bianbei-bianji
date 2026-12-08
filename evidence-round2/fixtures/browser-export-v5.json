@@ -1,0 +1,337 @@
+{
+  "app": "wordisle",
+  "events": [
+    {
+      "date": "2026-12-07",
+      "first": true,
+      "id": "s8c5c011f-f978-4052-bba8-6ef0e95dba13:1",
+      "mode": "d1",
+      "ok": true,
+      "sessionId": "s8c5c011f-f978-4052-bba8-6ef0e95dba13",
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a",
+      "wid": "w20ae7b23-b2a4-4f1d-be7d-c75afdedab92"
+    },
+    {
+      "date": "2026-12-07",
+      "first": true,
+      "id": "s8c5c011f-f978-4052-bba8-6ef0e95dba13:2",
+      "mode": "d1",
+      "ok": true,
+      "sessionId": "s8c5c011f-f978-4052-bba8-6ef0e95dba13",
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a",
+      "wid": "w728a389b-434f-4537-bb7a-8c9b83f1a045"
+    },
+    {
+      "date": "2026-12-07",
+      "first": true,
+      "id": "s8c5c011f-f978-4052-bba8-6ef0e95dba13:3",
+      "mode": "d1",
+      "ok": true,
+      "sessionId": "s8c5c011f-f978-4052-bba8-6ef0e95dba13",
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a",
+      "wid": "wdc858d00-9495-44c5-8e72-dd8af0624729"
+    },
+    {
+      "date": "2026-12-08",
+      "first": true,
+      "id": "s6b0d909c-d876-497e-b84d-35beb7e4b257:1",
+      "mode": "review",
+      "ok": false,
+      "sessionId": "s6b0d909c-d876-497e-b84d-35beb7e4b257",
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a",
+      "wid": "w20ae7b23-b2a4-4f1d-be7d-c75afdedab92"
+    },
+    {
+      "date": "2026-12-08",
+      "first": false,
+      "id": "s6b0d909c-d876-497e-b84d-35beb7e4b257:2",
+      "mode": "review",
+      "ok": true,
+      "sessionId": "s6b0d909c-d876-497e-b84d-35beb7e4b257",
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a",
+      "wid": "w20ae7b23-b2a4-4f1d-be7d-c75afdedab92"
+    },
+    {
+      "date": "2026-12-08",
+      "first": true,
+      "id": "s149ada70-df08-4347-973b-ea4f71eb77ab:1",
+      "mode": "review",
+      "ok": true,
+      "sessionId": "s149ada70-df08-4347-973b-ea4f71eb77ab",
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a",
+      "wid": "w728a389b-434f-4537-bb7a-8c9b83f1a045"
+    },
+    {
+      "date": "2026-12-08",
+      "first": true,
+      "id": "s4c673622-d67e-4449-8d8c-ab4209a14a2e:1",
+      "mode": "review",
+      "ok": true,
+      "sessionId": "s4c673622-d67e-4449-8d8c-ab4209a14a2e",
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a",
+      "wid": "wdc858d00-9495-44c5-8e72-dd8af0624729"
+    },
+    {
+      "date": "2026-12-08",
+      "first": true,
+      "id": "s6605d605-7e93-4881-822e-5f47f3fa18f4:1",
+      "mode": "d2",
+      "ok": true,
+      "sessionId": "s6605d605-7e93-4881-822e-5f47f3fa18f4",
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a",
+      "wid": "w20ae7b23-b2a4-4f1d-be7d-c75afdedab92"
+    },
+    {
+      "date": "2026-12-08",
+      "first": true,
+      "id": "s6605d605-7e93-4881-822e-5f47f3fa18f4:2",
+      "mode": "d2",
+      "ok": true,
+      "sessionId": "s6605d605-7e93-4881-822e-5f47f3fa18f4",
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a",
+      "wid": "w728a389b-434f-4537-bb7a-8c9b83f1a045"
+    },
+    {
+      "date": "2026-12-08",
+      "first": true,
+      "id": "s6605d605-7e93-4881-822e-5f47f3fa18f4:3",
+      "mode": "d2",
+      "ok": true,
+      "sessionId": "s6605d605-7e93-4881-822e-5f47f3fa18f4",
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a",
+      "wid": "wdc858d00-9495-44c5-8e72-dd8af0624729"
+    }
+  ],
+  "exportedAt": "2026-12-08T03:53:28.687Z",
+  "introductions": [
+    {
+      "date": "2026-12-07",
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a",
+      "wid": "w20ae7b23-b2a4-4f1d-be7d-c75afdedab92"
+    },
+    {
+      "date": "2026-12-07",
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a",
+      "wid": "w728a389b-434f-4537-bb7a-8c9b83f1a045"
+    },
+    {
+      "date": "2026-12-07",
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a",
+      "wid": "wdc858d00-9495-44c5-8e72-dd8af0624729"
+    }
+  ],
+  "logs": [],
+  "parkedStudy": null,
+  "prefs": {
+    "dailyNewLimit": 0,
+    "levelSize": 20,
+    "migratedOn": "",
+    "migrationNote": "",
+    "reviewBatchSize": 1,
+    "schedules": {
+      "1": {
+        "d1": {
+          "anchorOn": "",
+          "availableOn": "2026-12-07",
+          "doneOn": "2026-12-07",
+          "legacyDone": false,
+          "skipped": false
+        },
+        "d2": {
+          "anchorOn": "",
+          "availableOn": "2026-12-08",
+          "doneOn": "2026-12-08",
+          "legacyDone": false,
+          "skipped": false
+        },
+        "d3": {
+          "anchorOn": "",
+          "availableOn": "2026-12-09",
+          "doneOn": "",
+          "legacyDone": false,
+          "skipped": false
+        },
+        "d3Ids": [
+          "w20ae7b23-b2a4-4f1d-be7d-c75afdedab92"
+        ]
+      },
+      "2": {
+        "d1": {
+          "anchorOn": "",
+          "availableOn": "2026-12-08",
+          "doneOn": "",
+          "legacyDone": false,
+          "skipped": false
+        },
+        "d2": {
+          "anchorOn": "",
+          "availableOn": "",
+          "doneOn": "",
+          "legacyDone": false,
+          "skipped": false
+        },
+        "d3": {
+          "anchorOn": "",
+          "availableOn": "",
+          "doneOn": "",
+          "legacyDone": false,
+          "skipped": false
+        },
+        "d3Ids": null
+      }
+    },
+    "sealed": {
+      "1": true,
+      "2": true
+    },
+    "startDate": "2026-12-07"
+  },
+  "study": null,
+  "user": {
+    "created": "2026-12-08",
+    "phone": "19900000001"
+  },
+  "version": 5,
+  "words": [
+    {
+      "audio": "",
+      "created": "2026-12-08T03:37:42.682Z",
+      "due": "2026-12-09",
+      "ef": 2.3,
+      "en": "",
+      "errAt": "2026-12-08",
+      "errS1": false,
+      "errS2": false,
+      "example": "An APPLE and an apple are on the table.",
+      "failedOn": "2026-12-08",
+      "id": "w20ae7b23-b2a4-4f1d-be7d-c75afdedab92",
+      "interval": 1,
+      "key": true,
+      "lapses": 1,
+      "last": "2026-12-08",
+      "lastAdvance": "2026-12-08",
+      "lastQ": 5,
+      "level": 1,
+      "meaning": "苹果；苹果树",
+      "pending": false,
+      "phonetic": "",
+      "posCn": "名词",
+      "reps": 0,
+      "reviewDays": [],
+      "seen": true,
+      "sourceIds": [],
+      "stage": 2,
+      "targetMeaning": "苹果（水果）",
+      "targetPos": "名词",
+      "term": "apple",
+      "unresolved": false,
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a"
+    },
+    {
+      "audio": "",
+      "created": "2026-12-08T03:37:42.682Z",
+      "due": "2026-12-14",
+      "ef": 2.6,
+      "en": "",
+      "errAt": "",
+      "errS1": false,
+      "errS2": false,
+      "example": "This book is mine.",
+      "failedOn": "",
+      "id": "w728a389b-434f-4537-bb7a-8c9b83f1a045",
+      "interval": 6,
+      "key": false,
+      "lapses": 0,
+      "last": "2026-12-08",
+      "lastAdvance": "2026-12-08",
+      "lastQ": 5,
+      "level": 1,
+      "meaning": "书；预订",
+      "pending": false,
+      "phonetic": "",
+      "posCn": "名词 / 动词",
+      "reps": 2,
+      "reviewDays": [
+        "2026-12-08"
+      ],
+      "seen": true,
+      "sourceIds": [],
+      "stage": 2,
+      "targetMeaning": "书籍",
+      "targetPos": "名词",
+      "term": "book",
+      "unresolved": false,
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a"
+    },
+    {
+      "audio": "",
+      "created": "2026-12-08T03:37:42.690Z",
+      "due": "2026-12-14",
+      "ef": 2.6,
+      "en": "",
+      "errAt": "",
+      "errS1": false,
+      "errS2": false,
+      "example": "The U.S. is large.",
+      "failedOn": "",
+      "id": "wdc858d00-9495-44c5-8e72-dd8af0624729",
+      "interval": 6,
+      "key": false,
+      "lapses": 0,
+      "last": "2026-12-08",
+      "lastAdvance": "2026-12-08",
+      "lastQ": 5,
+      "level": 1,
+      "meaning": "美国",
+      "pending": false,
+      "phonetic": "",
+      "posCn": "名词",
+      "reps": 2,
+      "reviewDays": [
+        "2026-12-08"
+      ],
+      "seen": true,
+      "sourceIds": [],
+      "stage": 2,
+      "targetMeaning": "",
+      "targetPos": "",
+      "term": "U.S.",
+      "unresolved": false,
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a"
+    },
+    {
+      "audio": "",
+      "created": "2026-12-08T03:37:42.692Z",
+      "due": "",
+      "ef": 2.5,
+      "en": "",
+      "errAt": "",
+      "errS1": false,
+      "errS2": false,
+      "example": "",
+      "failedOn": "",
+      "id": "wca01ecc2-5fda-4118-b6fe-3fa1dd1a2e53",
+      "interval": 0,
+      "key": false,
+      "lapses": 0,
+      "last": "",
+      "lastAdvance": "",
+      "lastQ": null,
+      "level": 2,
+      "meaning": "未来",
+      "pending": false,
+      "phonetic": "",
+      "posCn": "名词",
+      "reps": 0,
+      "reviewDays": [],
+      "seen": false,
+      "sourceIds": [],
+      "stage": 0,
+      "targetMeaning": "",
+      "targetPos": "",
+      "term": "future",
+      "unresolved": false,
+      "userId": "ud0dc35f9-0eca-4363-82b3-407a1bb14e4a"
+    }
+  ]
+}

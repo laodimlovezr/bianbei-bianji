@@ -1,0 +1,261 @@
+{
+  "app": "wordisle",
+  "version": 5,
+  "exportedAt": "2026-12-08T03:37:42.692Z",
+  "user": {
+    "phone": "19900000001",
+    "created": "2026-12-07"
+  },
+  "words": [
+    {
+      "id": "w20ae7b23-b2a4-4f1d-be7d-c75afdedab92",
+      "userId": "roundtwo-browser-fixture",
+      "level": 1,
+      "term": "apple",
+      "meaning": "苹果；苹果树",
+      "phonetic": "",
+      "example": "An APPLE and an apple are on the table.",
+      "posCn": "名词",
+      "targetMeaning": "苹果（水果）",
+      "targetPos": "名词",
+      "audio": "",
+      "en": "",
+      "pending": false,
+      "created": "2026-12-08T03:37:42.682Z",
+      "stage": 1,
+      "key": true,
+      "errS1": false,
+      "errS2": false,
+      "errAt": "",
+      "ef": 2.5,
+      "reps": 1,
+      "interval": 1,
+      "due": "2026-12-08",
+      "lapses": 0,
+      "seen": true,
+      "lastQ": 4,
+      "last": "2026-12-07",
+      "unresolved": false,
+      "lastAdvance": "2026-12-07",
+      "failedOn": "",
+      "reviewDays": [],
+      "sourceIds": []
+    },
+    {
+      "id": "w728a389b-434f-4537-bb7a-8c9b83f1a045",
+      "userId": "roundtwo-browser-fixture",
+      "level": 1,
+      "term": "book",
+      "meaning": "书；预订",
+      "phonetic": "",
+      "example": "This book is mine.",
+      "posCn": "名词 / 动词",
+      "targetMeaning": "书籍",
+      "targetPos": "名词",
+      "audio": "",
+      "en": "",
+      "pending": false,
+      "created": "2026-12-08T03:37:42.682Z",
+      "stage": 1,
+      "key": false,
+      "errS1": false,
+      "errS2": false,
+      "errAt": "",
+      "ef": 2.5,
+      "reps": 1,
+      "interval": 1,
+      "due": "2026-12-08",
+      "lapses": 0,
+      "seen": true,
+      "lastQ": 4,
+      "last": "2026-12-07",
+      "unresolved": false,
+      "lastAdvance": "2026-12-07",
+      "failedOn": "",
+      "reviewDays": [],
+      "sourceIds": []
+    },
+    {
+      "id": "wdc858d00-9495-44c5-8e72-dd8af0624729",
+      "userId": "roundtwo-browser-fixture",
+      "level": 1,
+      "term": "U.S.",
+      "meaning": "美国",
+      "phonetic": "",
+      "example": "The U.S. is large.",
+      "posCn": "名词",
+      "targetMeaning": "",
+      "targetPos": "",
+      "audio": "",
+      "en": "",
+      "pending": false,
+      "created": "2026-12-08T03:37:42.690Z",
+      "stage": 1,
+      "key": false,
+      "errS1": false,
+      "errS2": false,
+      "errAt": "",
+      "ef": 2.5,
+      "reps": 1,
+      "interval": 1,
+      "due": "2026-12-08",
+      "lapses": 0,
+      "seen": true,
+      "lastQ": 4,
+      "last": "2026-12-07",
+      "unresolved": false,
+      "lastAdvance": "2026-12-07",
+      "failedOn": "",
+      "reviewDays": [],
+      "sourceIds": []
+    },
+    {
+      "id": "wca01ecc2-5fda-4118-b6fe-3fa1dd1a2e53",
+      "userId": "roundtwo-browser-fixture",
+      "level": 2,
+      "term": "future",
+      "meaning": "未来",
+      "phonetic": "",
+      "example": "",
+      "posCn": "名词",
+      "targetMeaning": "",
+      "targetPos": "",
+      "audio": "",
+      "en": "",
+      "pending": false,
+      "created": "2026-12-08T03:37:42.692Z",
+      "stage": 0,
+      "key": false,
+      "errS1": false,
+      "errS2": false,
+      "errAt": "",
+      "ef": 2.5,
+      "reps": 0,
+      "interval": 0,
+      "due": "",
+      "lapses": 0,
+      "seen": false,
+      "lastQ": null,
+      "last": "",
+      "unresolved": false,
+      "lastAdvance": "",
+      "failedOn": "",
+      "reviewDays": [],
+      "sourceIds": []
+    }
+  ],
+  "logs": [],
+  "prefs": {
+    "levelSize": 20,
+    "dailyNewLimit": 0,
+    "reviewBatchSize": 1,
+    "sealed": {
+      "1": true,
+      "2": true
+    },
+    "schedules": {
+      "1": {
+        "d1": {
+          "doneOn": "2026-12-07",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "2026-12-07",
+          "skipped": false
+        },
+        "d2": {
+          "doneOn": "",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "2026-12-08",
+          "skipped": false
+        },
+        "d3": {
+          "doneOn": "",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "",
+          "skipped": false
+        },
+        "d3Ids": null
+      },
+      "2": {
+        "d1": {
+          "doneOn": "",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "2026-12-08",
+          "skipped": false
+        },
+        "d2": {
+          "doneOn": "",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "",
+          "skipped": false
+        },
+        "d3": {
+          "doneOn": "",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "",
+          "skipped": false
+        },
+        "d3Ids": null
+      }
+    },
+    "startDate": "2026-12-07",
+    "migratedOn": "",
+    "migrationNote": ""
+  },
+  "events": [
+    {
+      "id": "s8c5c011f-f978-4052-bba8-6ef0e95dba13:1",
+      "userId": "roundtwo-browser-fixture",
+      "wid": "w20ae7b23-b2a4-4f1d-be7d-c75afdedab92",
+      "sessionId": "s8c5c011f-f978-4052-bba8-6ef0e95dba13",
+      "date": "2026-12-07",
+      "first": true,
+      "ok": true,
+      "mode": "d1"
+    },
+    {
+      "id": "s8c5c011f-f978-4052-bba8-6ef0e95dba13:2",
+      "userId": "roundtwo-browser-fixture",
+      "wid": "w728a389b-434f-4537-bb7a-8c9b83f1a045",
+      "sessionId": "s8c5c011f-f978-4052-bba8-6ef0e95dba13",
+      "date": "2026-12-07",
+      "first": true,
+      "ok": true,
+      "mode": "d1"
+    },
+    {
+      "id": "s8c5c011f-f978-4052-bba8-6ef0e95dba13:3",
+      "userId": "roundtwo-browser-fixture",
+      "wid": "wdc858d00-9495-44c5-8e72-dd8af0624729",
+      "sessionId": "s8c5c011f-f978-4052-bba8-6ef0e95dba13",
+      "date": "2026-12-07",
+      "first": true,
+      "ok": true,
+      "mode": "d1"
+    }
+  ],
+  "study": null,
+  "parkedStudy": null,
+  "introductions": [
+    {
+      "userId": "roundtwo-browser-fixture",
+      "wid": "w20ae7b23-b2a4-4f1d-be7d-c75afdedab92",
+      "date": "2026-12-07"
+    },
+    {
+      "userId": "roundtwo-browser-fixture",
+      "wid": "w728a389b-434f-4537-bb7a-8c9b83f1a045",
+      "date": "2026-12-07"
+    },
+    {
+      "userId": "roundtwo-browser-fixture",
+      "wid": "wdc858d00-9495-44c5-8e72-dd8af0624729",
+      "date": "2026-12-07"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "app": "wordisle",
+  "version": 999,
+  "exportedAt": "2026-12-07T15:32:50.162Z",
+  "user": {
+    "phone": "19900000001",
+    "created": "2026-11-17"
+  },
+  "words": [
+    {
+      "id": "legacy-orbit",
+      "userId": "fixture-legacy",
+      "level": 1,
+      "term": "orbit",
+      "meaning": "轨道",
+      "posCn": "名词",
+      "phonetic": "",
+      "example": "",
+      "audio": "",
+      "en": "",
+      "created": "2026-12-07T15:32:50.162Z",
+      "stage": 2,
+      "key": false,
+      "errS1": true,
+      "errS2": false,
+      "errAt": "2026-11-22",
+      "ef": 2.3,
+      "reps": 0,
+      "interval": 0,
+      "due": "2026-11-22",
+      "lapses": 1,
+      "seen": true,
+      "lastQ": 1,
+      "last": "2026-11-22",
+      "pending": false
+    }
+  ],
+  "logs": [
+    {
+      "userId": "fixture-legacy",
+      "date": "2026-11-22",
+      "reviews": 9
+    }
+  ],
+  "prefs": {
+    "levelSize": 9,
+    "sealed": {
+      "1": true
+    },
+    "startDate": "2026-11-17"
+  }
+}

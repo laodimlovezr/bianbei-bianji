@@ -1,0 +1,234 @@
+{
+  "app": "wordisle",
+  "version": 5,
+  "exportedAt": "2026-12-08T03:37:42.695Z",
+  "user": {
+    "phone": "19900000001",
+    "created": "2026-12-06"
+  },
+  "words": [
+    {
+      "id": "wd00453f5-1207-4745-8816-0c999fbe627e",
+      "userId": "roundtwo-browser-fixture",
+      "level": 1,
+      "term": "apple",
+      "meaning": "苹果；苹果树",
+      "phonetic": "",
+      "example": "An APPLE and an apple are on the table.",
+      "posCn": "名词",
+      "targetMeaning": "苹果（水果）",
+      "targetPos": "名词",
+      "audio": "",
+      "en": "",
+      "pending": false,
+      "created": "2026-12-08T03:37:42.693Z",
+      "stage": 2,
+      "key": true,
+      "errS1": false,
+      "errS2": false,
+      "errAt": "",
+      "ef": 2.6,
+      "reps": 2,
+      "interval": 6,
+      "due": "2026-12-13",
+      "lapses": 0,
+      "seen": true,
+      "lastQ": 5,
+      "last": "2026-12-07",
+      "unresolved": false,
+      "lastAdvance": "2026-12-07",
+      "failedOn": "",
+      "reviewDays": [],
+      "sourceIds": []
+    },
+    {
+      "id": "w61fd315e-5ab4-4f95-b063-85700521b2b4",
+      "userId": "roundtwo-browser-fixture",
+      "level": 1,
+      "term": "book",
+      "meaning": "书；预订",
+      "phonetic": "",
+      "example": "This book is mine.",
+      "posCn": "名词 / 动词",
+      "targetMeaning": "书籍",
+      "targetPos": "名词",
+      "audio": "",
+      "en": "",
+      "pending": false,
+      "created": "2026-12-08T03:37:42.693Z",
+      "stage": 2,
+      "key": false,
+      "errS1": false,
+      "errS2": false,
+      "errAt": "",
+      "ef": 2.6,
+      "reps": 2,
+      "interval": 6,
+      "due": "2026-12-13",
+      "lapses": 0,
+      "seen": true,
+      "lastQ": 5,
+      "last": "2026-12-07",
+      "unresolved": false,
+      "lastAdvance": "2026-12-07",
+      "failedOn": "",
+      "reviewDays": [],
+      "sourceIds": []
+    },
+    {
+      "id": "wb03854b5-7ac8-4ea1-b42c-75fd838791b4",
+      "userId": "roundtwo-browser-fixture",
+      "level": 1,
+      "term": "U.S.",
+      "meaning": "美国",
+      "phonetic": "",
+      "example": "The U.S. is large.",
+      "posCn": "名词",
+      "targetMeaning": "",
+      "targetPos": "",
+      "audio": "",
+      "en": "",
+      "pending": false,
+      "created": "2026-12-08T03:37:42.693Z",
+      "stage": 2,
+      "key": false,
+      "errS1": false,
+      "errS2": false,
+      "errAt": "",
+      "ef": 2.6,
+      "reps": 2,
+      "interval": 6,
+      "due": "2026-12-13",
+      "lapses": 0,
+      "seen": true,
+      "lastQ": 5,
+      "last": "2026-12-07",
+      "unresolved": false,
+      "lastAdvance": "2026-12-07",
+      "failedOn": "",
+      "reviewDays": [],
+      "sourceIds": []
+    }
+  ],
+  "logs": [],
+  "prefs": {
+    "levelSize": 20,
+    "dailyNewLimit": 0,
+    "reviewBatchSize": 1,
+    "sealed": {
+      "1": true
+    },
+    "schedules": {
+      "1": {
+        "d1": {
+          "doneOn": "2026-12-06",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "2026-12-06",
+          "skipped": false
+        },
+        "d2": {
+          "doneOn": "2026-12-07",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "2026-12-07",
+          "skipped": false
+        },
+        "d3": {
+          "doneOn": "",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "2026-12-08",
+          "skipped": false
+        },
+        "d3Ids": [
+          "wd00453f5-1207-4745-8816-0c999fbe627e"
+        ]
+      }
+    },
+    "startDate": "2026-12-06",
+    "migratedOn": "",
+    "migrationNote": ""
+  },
+  "events": [
+    {
+      "id": "sb03d1aea-86e1-4826-932d-e497272447cc:1",
+      "userId": "roundtwo-browser-fixture",
+      "wid": "wd00453f5-1207-4745-8816-0c999fbe627e",
+      "sessionId": "sb03d1aea-86e1-4826-932d-e497272447cc",
+      "date": "2026-12-06",
+      "first": true,
+      "ok": true,
+      "mode": "d1"
+    },
+    {
+      "id": "sb03d1aea-86e1-4826-932d-e497272447cc:2",
+      "userId": "roundtwo-browser-fixture",
+      "wid": "w61fd315e-5ab4-4f95-b063-85700521b2b4",
+      "sessionId": "sb03d1aea-86e1-4826-932d-e497272447cc",
+      "date": "2026-12-06",
+      "first": true,
+      "ok": true,
+      "mode": "d1"
+    },
+    {
+      "id": "sb03d1aea-86e1-4826-932d-e497272447cc:3",
+      "userId": "roundtwo-browser-fixture",
+      "wid": "wb03854b5-7ac8-4ea1-b42c-75fd838791b4",
+      "sessionId": "sb03d1aea-86e1-4826-932d-e497272447cc",
+      "date": "2026-12-06",
+      "first": true,
+      "ok": true,
+      "mode": "d1"
+    },
+    {
+      "id": "s821dd310-6dd8-4567-b32e-e3b3cf31853b:1",
+      "userId": "roundtwo-browser-fixture",
+      "wid": "wd00453f5-1207-4745-8816-0c999fbe627e",
+      "sessionId": "s821dd310-6dd8-4567-b32e-e3b3cf31853b",
+      "date": "2026-12-07",
+      "first": true,
+      "ok": true,
+      "mode": "d2"
+    },
+    {
+      "id": "s821dd310-6dd8-4567-b32e-e3b3cf31853b:2",
+      "userId": "roundtwo-browser-fixture",
+      "wid": "w61fd315e-5ab4-4f95-b063-85700521b2b4",
+      "sessionId": "s821dd310-6dd8-4567-b32e-e3b3cf31853b",
+      "date": "2026-12-07",
+      "first": true,
+      "ok": true,
+      "mode": "d2"
+    },
+    {
+      "id": "s821dd310-6dd8-4567-b32e-e3b3cf31853b:3",
+      "userId": "roundtwo-browser-fixture",
+      "wid": "wb03854b5-7ac8-4ea1-b42c-75fd838791b4",
+      "sessionId": "s821dd310-6dd8-4567-b32e-e3b3cf31853b",
+      "date": "2026-12-07",
+      "first": true,
+      "ok": true,
+      "mode": "d2"
+    }
+  ],
+  "study": null,
+  "parkedStudy": null,
+  "introductions": [
+    {
+      "userId": "roundtwo-browser-fixture",
+      "wid": "wd00453f5-1207-4745-8816-0c999fbe627e",
+      "date": "2026-12-06"
+    },
+    {
+      "userId": "roundtwo-browser-fixture",
+      "wid": "w61fd315e-5ab4-4f95-b063-85700521b2b4",
+      "date": "2026-12-06"
+    },
+    {
+      "userId": "roundtwo-browser-fixture",
+      "wid": "wb03854b5-7ac8-4ea1-b42c-75fd838791b4",
+      "date": "2026-12-06"
+    }
+  ]
+}

@@ -1,0 +1,156 @@
+{
+  "app": "wordisle",
+  "version": 4,
+  "exportedAt": "2026-12-07T15:32:50.161Z",
+  "user": {
+    "phone": "19900000001",
+    "created": "2026-12-05"
+  },
+  "words": [
+    {
+      "id": "wbc1a14ec-efec-4a17-81c7-c83e64e98321",
+      "userId": "fixture-user",
+      "level": 1,
+      "term": "apple",
+      "meaning": "苹果",
+      "phonetic": "/ˈæpəl/",
+      "example": "",
+      "posCn": "名词",
+      "audio": "",
+      "en": "",
+      "pending": false,
+      "created": "2026-12-07T15:32:50.160Z",
+      "stage": 2,
+      "key": true,
+      "errS1": false,
+      "errS2": false,
+      "errAt": "",
+      "ef": 2.6,
+      "reps": 2,
+      "interval": 6,
+      "due": "2026-12-12",
+      "lapses": 0,
+      "seen": true,
+      "lastQ": 5,
+      "last": "2026-12-06",
+      "unresolved": false,
+      "lastAdvance": "2026-12-06",
+      "failedOn": "",
+      "reviewDays": [],
+      "sourceIds": []
+    },
+    {
+      "id": "w393e83ad-2617-421a-a6bc-983559ff71ad",
+      "userId": "fixture-user",
+      "level": 1,
+      "term": "book",
+      "meaning": "书",
+      "phonetic": "",
+      "example": "",
+      "posCn": "名词",
+      "audio": "",
+      "en": "",
+      "pending": false,
+      "created": "2026-12-07T15:32:50.161Z",
+      "stage": 2,
+      "key": false,
+      "errS1": false,
+      "errS2": false,
+      "errAt": "",
+      "ef": 2.6,
+      "reps": 2,
+      "interval": 6,
+      "due": "2026-12-12",
+      "lapses": 0,
+      "seen": true,
+      "lastQ": 5,
+      "last": "2026-12-06",
+      "unresolved": false,
+      "lastAdvance": "2026-12-06",
+      "failedOn": "",
+      "reviewDays": [],
+      "sourceIds": []
+    }
+  ],
+  "logs": [],
+  "prefs": {
+    "levelSize": 20,
+    "sealed": {
+      "1": true
+    },
+    "schedules": {
+      "1": {
+        "d1": {
+          "doneOn": "2026-12-05",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "2026-12-05",
+          "skipped": false
+        },
+        "d2": {
+          "doneOn": "2026-12-06",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "2026-12-06",
+          "skipped": false
+        },
+        "d3": {
+          "doneOn": "",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "2026-12-07",
+          "skipped": false
+        },
+        "d3Ids": [
+          "wbc1a14ec-efec-4a17-81c7-c83e64e98321"
+        ]
+      }
+    },
+    "startDate": "2026-12-05",
+    "migratedOn": "",
+    "migrationNote": ""
+  },
+  "events": [
+    {
+      "id": "s0eb16ef4-31f5-447e-9c15-9e43ed206c2b:1",
+      "userId": "fixture-user",
+      "wid": "wbc1a14ec-efec-4a17-81c7-c83e64e98321",
+      "sessionId": "s0eb16ef4-31f5-447e-9c15-9e43ed206c2b",
+      "date": "2026-12-05",
+      "first": true,
+      "ok": true,
+      "mode": "d1"
+    },
+    {
+      "id": "s0eb16ef4-31f5-447e-9c15-9e43ed206c2b:2",
+      "userId": "fixture-user",
+      "wid": "w393e83ad-2617-421a-a6bc-983559ff71ad",
+      "sessionId": "s0eb16ef4-31f5-447e-9c15-9e43ed206c2b",
+      "date": "2026-12-05",
+      "first": true,
+      "ok": true,
+      "mode": "d1"
+    },
+    {
+      "id": "sf29471d7-4c0f-4000-8666-38b3eab40247:1",
+      "userId": "fixture-user",
+      "wid": "wbc1a14ec-efec-4a17-81c7-c83e64e98321",
+      "sessionId": "sf29471d7-4c0f-4000-8666-38b3eab40247",
+      "date": "2026-12-06",
+      "first": true,
+      "ok": true,
+      "mode": "d2"
+    },
+    {
+      "id": "sf29471d7-4c0f-4000-8666-38b3eab40247:2",
+      "userId": "fixture-user",
+      "wid": "w393e83ad-2617-421a-a6bc-983559ff71ad",
+      "sessionId": "sf29471d7-4c0f-4000-8666-38b3eab40247",
+      "date": "2026-12-06",
+      "first": true,
+      "ok": true,
+      "mode": "d2"
+    }
+  ],
+  "study": null
+}

@@ -1,0 +1,98 @@
+{
+  "app": "wordisle",
+  "version": 4,
+  "exportedAt": "2026-12-07T15:40:01.292Z",
+  "user": {
+    "phone": "19900000001",
+    "created": "2026-12-07"
+  },
+  "words": [
+    {
+      "id": "legacy-orbit",
+      "userId": "u8f901730-132a-4dc6-8b54-e46bee0d42f9",
+      "level": 1,
+      "term": "orbit",
+      "meaning": "轨道",
+      "phonetic": "",
+      "example": "",
+      "posCn": "名词",
+      "audio": "",
+      "en": "",
+      "created": "2026-12-07T15:32:50.162Z",
+      "pending": false,
+      "key": false,
+      "errS1": true,
+      "errS2": false,
+      "seen": true,
+      "stage": 2,
+      "reps": 0,
+      "interval": 0,
+      "lapses": 2,
+      "ef": 2.1,
+      "errAt": "2026-12-07",
+      "due": "2026-12-07",
+      "last": "2026-12-07",
+      "lastQ": 1,
+      "sourceIds": [],
+      "unresolved": true,
+      "lastAdvance": "",
+      "failedOn": "2026-12-07",
+      "reviewDays": []
+    }
+  ],
+  "logs": [
+    {
+      "userId": "u8f901730-132a-4dc6-8b54-e46bee0d42f9",
+      "date": "2026-11-22",
+      "reviews": 9
+    }
+  ],
+  "prefs": {
+    "levelSize": 9,
+    "sealed": {
+      "1": true
+    },
+    "schedules": {
+      "1": {
+        "d1": {
+          "doneOn": "",
+          "legacyDone": true,
+          "anchorOn": "2026-12-07",
+          "availableOn": "2026-12-07",
+          "skipped": false
+        },
+        "d2": {
+          "doneOn": "",
+          "legacyDone": true,
+          "anchorOn": "2026-12-07",
+          "availableOn": "2026-12-08",
+          "skipped": false
+        },
+        "d3": {
+          "doneOn": "",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "2026-12-08",
+          "skipped": true
+        },
+        "d3Ids": []
+      }
+    },
+    "startDate": "2026-11-17",
+    "migratedOn": "2026-12-07",
+    "migrationNote": "旧版阶段保留为已练，原完成日期未知；未完成的后续阶段以迁移日为保守起点，至少隔一个自然日。旧记录不计为稳定掌握证据。"
+  },
+  "events": [
+    {
+      "id": "sfea1e599-2acd-4fea-969e-f89bef5eea46:1",
+      "userId": "u8f901730-132a-4dc6-8b54-e46bee0d42f9",
+      "wid": "legacy-orbit",
+      "sessionId": "sfea1e599-2acd-4fea-969e-f89bef5eea46",
+      "date": "2026-12-07",
+      "first": true,
+      "ok": false,
+      "mode": "review"
+    }
+  ],
+  "study": null
+}

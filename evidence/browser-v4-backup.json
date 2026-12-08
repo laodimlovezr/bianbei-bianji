@@ -1,0 +1,208 @@
+{
+  "app": "wordisle",
+  "version": 4,
+  "exportedAt": "2026-12-07T15:26:57.509Z",
+  "user": {
+    "phone": "19900000001",
+    "created": "2026-12-07"
+  },
+  "words": [
+    {
+      "id": "wc411fb32-6aa3-41fb-9831-04bc23ef842f",
+      "userId": "u8f901730-132a-4dc6-8b54-e46bee0d42f9",
+      "level": 1,
+      "term": "apple",
+      "meaning": "苹果",
+      "phonetic": "",
+      "example": "",
+      "posCn": "名词",
+      "audio": "",
+      "en": "",
+      "created": "2026-12-07T15:24:47.050Z",
+      "pending": false,
+      "key": false,
+      "errS1": true,
+      "errS2": false,
+      "seen": true,
+      "stage": 1,
+      "reps": 0,
+      "interval": 1,
+      "lapses": 1,
+      "ef": 2.3,
+      "errAt": "2026-12-07",
+      "due": "2026-12-08",
+      "last": "2026-12-07",
+      "lastQ": 5,
+      "unresolved": false,
+      "lastAdvance": "2026-12-07",
+      "failedOn": "2026-12-07",
+      "reviewDays": []
+    },
+    {
+      "id": "w9741122a-0fa3-4798-9c58-a4d78552b518",
+      "userId": "u8f901730-132a-4dc6-8b54-e46bee0d42f9",
+      "level": 1,
+      "term": "book",
+      "meaning": "书",
+      "phonetic": "",
+      "example": "",
+      "posCn": "名词",
+      "audio": "",
+      "en": "",
+      "created": "2026-12-07T15:24:47.196Z",
+      "pending": false,
+      "key": false,
+      "errS1": false,
+      "errS2": false,
+      "seen": true,
+      "stage": 1,
+      "reps": 1,
+      "interval": 1,
+      "lapses": 0,
+      "ef": 2.5,
+      "errAt": "",
+      "due": "2026-12-08",
+      "last": "2026-12-07",
+      "lastQ": 4,
+      "unresolved": false,
+      "lastAdvance": "2026-12-07",
+      "failedOn": "",
+      "reviewDays": []
+    },
+    {
+      "id": "w2c8fb7b7-edb8-4ae5-958e-e89ff4993141",
+      "userId": "u8f901730-132a-4dc6-8b54-e46bee0d42f9",
+      "level": 2,
+      "term": "cat",
+      "meaning": "猫",
+      "phonetic": "",
+      "example": "",
+      "posCn": "名词",
+      "audio": "",
+      "en": "",
+      "created": "2026-12-07T15:25:10.328Z",
+      "pending": false,
+      "key": false,
+      "errS1": false,
+      "errS2": false,
+      "seen": false,
+      "stage": 0,
+      "reps": 0,
+      "interval": 0,
+      "lapses": 0,
+      "ef": 2.5,
+      "errAt": "",
+      "due": "",
+      "last": "",
+      "lastQ": null,
+      "unresolved": false,
+      "lastAdvance": "",
+      "failedOn": "",
+      "reviewDays": []
+    }
+  ],
+  "logs": [],
+  "prefs": {
+    "levelSize": 7,
+    "sealed": {
+      "1": true,
+      "2": true
+    },
+    "schedules": {
+      "1": {
+        "d1": {
+          "doneOn": "2026-12-07",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "2026-12-07",
+          "skipped": false
+        },
+        "d2": {
+          "doneOn": "",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "2026-12-08",
+          "skipped": false
+        },
+        "d3": {
+          "doneOn": "",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "",
+          "skipped": false
+        },
+        "d3Ids": null
+      },
+      "2": {
+        "d1": {
+          "doneOn": "",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "2026-12-08",
+          "skipped": false
+        },
+        "d2": {
+          "doneOn": "",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "",
+          "skipped": false
+        },
+        "d3": {
+          "doneOn": "",
+          "legacyDone": false,
+          "anchorOn": "",
+          "availableOn": "",
+          "skipped": false
+        },
+        "d3Ids": null
+      }
+    },
+    "startDate": "2026-12-07",
+    "migratedOn": "",
+    "migrationNote": ""
+  },
+  "events": [
+    {
+      "id": "s3b91247d-92e9-426b-bb1a-8bdca3fadd32:1",
+      "userId": "u8f901730-132a-4dc6-8b54-e46bee0d42f9",
+      "wid": "wc411fb32-6aa3-41fb-9831-04bc23ef842f",
+      "sessionId": "s3b91247d-92e9-426b-bb1a-8bdca3fadd32",
+      "date": "2026-12-07",
+      "first": true,
+      "ok": false,
+      "mode": "d1"
+    },
+    {
+      "id": "s3b91247d-92e9-426b-bb1a-8bdca3fadd32:2",
+      "userId": "u8f901730-132a-4dc6-8b54-e46bee0d42f9",
+      "wid": "w9741122a-0fa3-4798-9c58-a4d78552b518",
+      "sessionId": "s3b91247d-92e9-426b-bb1a-8bdca3fadd32",
+      "date": "2026-12-07",
+      "first": true,
+      "ok": true,
+      "mode": "d1"
+    },
+    {
+      "id": "sda248189-e333-477e-b90f-e50a781d0627:1",
+      "userId": "u8f901730-132a-4dc6-8b54-e46bee0d42f9",
+      "wid": "wc411fb32-6aa3-41fb-9831-04bc23ef842f",
+      "sessionId": "sda248189-e333-477e-b90f-e50a781d0627",
+      "date": "2026-12-07",
+      "first": true,
+      "ok": false,
+      "mode": "review"
+    },
+    {
+      "id": "sda248189-e333-477e-b90f-e50a781d0627:2",
+      "userId": "u8f901730-132a-4dc6-8b54-e46bee0d42f9",
+      "wid": "wc411fb32-6aa3-41fb-9831-04bc23ef842f",
+      "sessionId": "sda248189-e333-477e-b90f-e50a781d0627",
+      "date": "2026-12-07",
+      "first": false,
+      "ok": true,
+      "mode": "review"
+    }
+  ],
+  "study": null
+}

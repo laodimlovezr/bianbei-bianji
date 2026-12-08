@@ -1,0 +1,48 @@
+{
+  "sourceUrl": "https://4mp9677f2mxcm.doubao.link/app/app_17kh6hhn18j",
+  "htmlBytes": 146688,
+  "scriptBytes": 85425,
+  "styleBytes": 27422,
+  "resources": [
+    {
+      "path": "icons/apple-touch-icon.png",
+      "status": 404,
+      "saved": false
+    },
+    {
+      "path": "icons/favicon-32.png",
+      "status": 200,
+      "saved": true,
+      "bytes": 2291,
+      "contentType": "image/png"
+    },
+    {
+      "path": "assets/dog-badge.png",
+      "status": 404,
+      "saved": false
+    },
+    {
+      "path": "assets/dog-happy.png",
+      "status": 404,
+      "saved": false
+    },
+    {
+      "path": "assets/dog-sleep.png",
+      "status": 404,
+      "saved": false
+    },
+    {
+      "path": "assets/dog-curious.png",
+      "status": 404,
+      "saved": false
+    },
+    {
+      "path": "manifest.webmanifest",
+      "status": 200,
+      "saved": true,
+      "bytes": 1033,
+      "contentType": "application/octet-stream"
+    }
+  ],
+  "verification": "Exact extraction equality; JavaScript syntax; resource HTTP status and content types; manifest JSON when available"
+}
