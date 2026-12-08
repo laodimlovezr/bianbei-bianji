@@ -21,10 +21,14 @@ Windows 本地英语单词学习客户端，使用 **Rust + Tauri 2 + SQLite**�
 
 ```sh
 npm ci
-npm run desktop:build
+npm run desktop:release
 ```
 
+发布命令会先构建并运行真实客户端测试，然后复制到 `release/`，核对 SHA-256，并生成 `checksums.json` 和 `交付信息.txt`。文件正在运行导致复制失败时会报错；不会把旧文件标记为交付成功。
+
 输出：
+
+- `release/边贝边记.exe` 和 `release/边贝边记_0.4.1_x64-setup.exe`：可直接使用的发布文件。
 
 - `src-tauri/target/release/bianbei-bianji.exe`：主程序，前端资源内嵌。
 - `src-tauri/target/release/bundle/nsis/`：Windows 安装包。

@@ -8,16 +8,31 @@
     await wait(()=>document.querySelector('form')||document.querySelector('[data-act="today"]')||document.querySelector('[data-act="next"]'));
     let data=await db();
     if(!data?.users?.length){
-      click('authMode');await wait(()=>document.querySelector('form[data-form="reg"]'));
-      const f=document.querySelector('form[data-form="reg"]');f.elements.phone.value='13800138000';f.elements.pw.value='desktop-smoke-only';f.elements.pw2.value='desktop-smoke-only';f.requestSubmit();
+      const authForm=()=>document.querySelector('form.auth-form');
+      const submitAuth=()=>{const button=authForm()?.querySelector('button[type="submit"]');if(!button||button.disabled)throw Error('登录或注册按钮仍被禁用');button.click();};
+      const fillAuth=(confirmation='desktop-smoke-only')=>{const f=authForm();f.elements.phone.value='13800138000';f.elements.pw.value='desktop-smoke-only';if(f.elements.pw2)f.elements.pw2.value=confirmation;};
+      for(const mode of ['reg','login','reg']){
+        click('authMode');await wait(()=>document.querySelector('form[data-form="'+mode+'"]')&&!authForm().querySelector('button[type="submit"]').disabled);
+      }
+      results.push('登录与注册来回切换后，提交按钮可以点击');
+      fillAuth('different-password');submitAuth();
+      await wait(()=>document.querySelector('[role="alert"]')?.textContent.includes('两次密码不一致')&&!authForm().querySelector('button[type="submit"]').disabled);
+      results.push('密码确认错误后显示提示，注册按钮恢复可点击');
+      fillAuth();submitAuth();
       await wait(async()=>!!(await db())?.users?.length);await wait(()=>document.querySelector('form[data-form="add"]'));
+      location.hash='#/me';await wait(()=>document.querySelector('[data-act="logout"]'));
+      click('logout');await wait(()=>document.querySelector('form[data-form="login"]')&&!authForm().querySelector('button[type="submit"]').disabled);
+      fillAuth();authForm().elements.pw.value='wrong-password';submitAuth();
+      await wait(()=>document.querySelector('[role="alert"]')?.textContent.includes('密码不正确')&&!authForm().querySelector('button[type="submit"]').disabled);
+      results.push('密码错误后登录按钮恢复可点击，可再次登录');
+      fillAuth();submitAuth();await wait(()=>document.querySelector('form[data-form="add"]'));
       const add=document.querySelector('form[data-form="add"]');add.elements.term.value='apple | 苹果 | /ˈæpəl/ | | 名词';add.requestSubmit();
       await wait(async()=>!!(await db())?.words?.length);await wait(()=>document.querySelector('[data-act="seal"]'));
       click('seal');await wait(async()=>!!(await db())?.prefs?.[(await db()).session]?.sealed?.[1]);
       click('today');await wait(()=>document.querySelector('[data-act="reveal"]'));click('reveal');await wait(()=>document.querySelector('[data-act="self"]'));
       document.querySelector('[data-act="self"][data-ok="0"]').click();
       await wait(async()=>{const d=await db();return d.studies[d.session]?.phase==='feedback';});
-      await invoke('finish_smoke',{result:{ok:true,restart:true,results:['实际客户端创建账号、录词、答错并保存到 SQLite']}});return;
+      await invoke('finish_smoke',{result:{ok:true,restart:true,results:[...results,'实际客户端点击注册、录词、答错并保存到 SQLite']}});return;
     }
     results.push('退出客户端后重新启动，账号与词条仍保留');
     if(!document.querySelector('[data-act="next"]'))click('today');await wait(()=>document.querySelector('[data-act="next"]'));

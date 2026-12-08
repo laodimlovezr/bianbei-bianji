@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1
+
+- Fixed disabled registration/login buttons after switching forms or a failed submission.
+- Added real button-click checks for form switching, validation errors and registration retries.
+- Added a release command that builds, runs the desktop smoke test, copies both executables and verifies SHA-256 hashes.
+- Displayed the desktop version on the login screen to distinguish installed copies.
+
 ## 0.4.0
 
 - Added a Windows desktop application using Rust and Tauri 2.
