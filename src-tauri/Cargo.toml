@@ -1,6 +1,6 @@
 [package]
 name = "bianbei-bianji"
-version = "0.4.2"
+version = "0.4.3"
 description = "边贝边记 Rust 桌面客户端"
 edition = "2021"
 

@@ -1,7 +1,7 @@
 /* 边贝边记 · 本地版。业务状态与校验统一由 engine.js 提供。 */
 (async function () {
   'use strict';
-  const VERSION = '0.4.2';
+  const VERSION = '0.4.3';
   const E = window.Wordisle;
   const $ = selector => document.querySelector(selector);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,7 +13,7 @@
   try { store = new E.Store(desktop?await desktop.storage():localStorage); if(desktop)desktopDirectory=await desktop.invoke('data_directory'); }
   catch (error) {
     const guidance=desktop?'现有数据保持原样。请关闭客户端后重试，并检查应用数据目录是否可读写。请勿直接删除数据库；如需恢复，先保留整个数据目录。':'现有数据保持原样。请保留浏览器数据，关闭浏览器的存储限制后刷新；若有备份，可在新的独立浏览器档案中注册后恢复。';
-    $('#app').innerHTML='<div class="auth"><img class="auth-logo" src="assets/dog.svg" alt=""><h2>本地数据尚未载入</h2><p class="notice error">'+esc(error.message||String(error))+'</p><p class="help">'+guidance+'</p></div>';
+    $('#app').innerHTML='<div class="auth"><img class="auth-logo" src="assets/dog-badge.png" alt=""><h2>本地数据尚未载入</h2><p class="notice error">'+esc(error.message||String(error))+'</p><p class="help">'+guidance+'</p></div>';
     return;
   }
   const db = () => store.value;
@@ -35,7 +35,7 @@
   const icon = type => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[type]+'</svg>';
   const button = (label,action,cls='primary',attrs='') => '<button class="btn '+cls+'" data-act="'+action+'" '+(['finish','finishContinue'].includes(action)&&user()?'data-session="'+esc(study()?.id)+'" ':'')+attrs+'>'+label+'</button>';
   function shell(body,title,tab) {
-    return '<div class="app"><header class="topbar"><img class="brand-mark" src="assets/dog.svg" alt=""><h1>'+title+'</h1>'+
+    return '<div class="app"><header class="topbar"><img class="brand-mark" src="assets/dog-badge.png" alt=""><h1>'+title+'</h1>'+
       (tab==='home'?button('第 '+(state.level||1)+' 关 ▾','levels','sm ghost'):'')+'</header><main class="page">'+
       (state.error?'<div class="notice error" role="alert">'+esc(state.error)+'</div>':'')+body+'</main><nav class="tabbar"><div class="tabbar-inner">'+
       [['home','首页'],['all','单词'],['stats','统计'],['me','我的']].map(([k,label])=>'<button class="tab '+(tab===k?'active':'')+'" data-act="go" data-to="#/'+k+'" aria-label="'+label+'">'+icon(k)+'<span>'+label+'</span></button>').join('')+'</div></nav></div>';
@@ -43,12 +43,12 @@
   function field(name,label,value='',options='') { return '<label class="field-label">'+label+'<input class="field" name="'+name+'" value="'+esc(value)+'" '+options+'></label>'; }
   function recoveryView() {
     const place=desktop?'客户端':'浏览器';
-    return '<div class="auth"><img class="auth-logo" src="assets/dog.svg" alt=""><h2>本地数据需要恢复</h2><p class="auth-sub">当前'+place+'中的学习数据库无法读取，原始内容仍保留在本机。</p><p class="notice error" role="alert">'+esc(store.corruptError||'数据格式错误')+'</p><div class="stack">'+button('下载原始数据副本','downloadCorrupt','ghost block')+button('清除损坏数据并重新开始','resetCorrupt','danger block')+'</div><p class="help">如果已有 JSON 备份，请先保存原始数据副本，再重置并创建本地账号，通过「我的 → 恢复备份」导入。重置会影响当前'+place+'中的所有本地账号；桌面版还会保留数据库恢复副本。</p></div>';
+    return '<div class="auth"><img class="auth-logo" src="assets/dog-badge.png" alt=""><h2>本地数据需要恢复</h2><p class="auth-sub">当前'+place+'中的学习数据库无法读取，原始内容仍保留在本机。</p><p class="notice error" role="alert">'+esc(store.corruptError||'数据格式错误')+'</p><div class="stack">'+button('下载原始数据副本','downloadCorrupt','ghost block')+button('清除损坏数据并重新开始','resetCorrupt','danger block')+'</div><p class="help">如果已有 JSON 备份，请先保存原始数据副本，再重置并创建本地账号，通过「我的 → 恢复备份」导入。重置会影响当前'+place+'中的所有本地账号；桌面版还会保留数据库恢复副本。</p></div>';
   }
   function authView() {
     const reg=state.auth==='reg';
     const note=desktop?'桌面版 '+VERSION+' · 数据保存在本机应用目录，无云同步。旧网页版用户请先导出 JSON 备份，再在客户端创建账号并恢复；不会自动读取浏览器。':'仅保存在此浏览器，无云同步。手机号 / 本地账号和密码不上传；本地账号不是加密保险箱，请勿存放敏感资料。换地址、端口或浏览器会使用另一份本地数据。';
-    return '<div class="auth"><img class="auth-logo" src="assets/dog.svg" alt="黑白小狗"><h2>'+(reg?'创建本地账号':'欢迎回来')+'</h2><p class="auth-sub">'+(reg?'注册仅用于区分本机进度，不发送短信':'登录本机账号，继续今天的关卡')+'</p>'+
+    return '<div class="auth"><img class="auth-logo" src="assets/dog-badge.png" alt="黑白边牧"><h2>'+(reg?'创建本地账号':'欢迎回来')+'</h2><p class="auth-sub">'+(reg?'注册仅用于区分本机进度，不发送短信':'登录本机账号，继续今天的关卡')+'</p>'+
       (state.error?'<p class="notice error" role="alert">'+esc(state.error)+'</p>':'')+'<form data-form="'+(reg?'reg':'login')+'" class="auth-form">'+
       field('phone','本地账号（6—20位数字）','','type="tel" maxlength="20" inputmode="numeric" autocomplete="tel" required')+field('pw','密码（至少6位）','','type="password" minlength="6" autocomplete="'+(reg?'new-password':'current-password')+'" required')+
       (reg?field('pw2','再次输入密码','','type="password" autocomplete="new-password" required'):'')+'<button class="btn primary block" type="submit" '+(state.busy?'disabled':'')+'>'+(reg?'注册并开始':'登录')+'</button></form><p class="small" style="text-align:center">'+
@@ -82,11 +82,11 @@
       (due.length?'<button class="task-card review" data-act="review"><span class="task-badge">↻</span><span class="task-main"><span class="task-title">到期复习 · '+due.length+' 词</span><span class="task-sub">含待重学 '+due.filter(w=>w.unresolved).length+' 词 · 每批 '+p.reviewBatchSize+' 词，余词继续保留</span></span><span class="task-side">开始</span></button>':'')+
       '<div class="section-title">阶段单独入口</div>'+taskHTML+
       (!tasks.length?'<div class="empty-task">'+esc(plan.message)+'</div>':'')+
-      (pending?'<div class="wait-card"><img class="wait-dog" src="assets/dog.svg" alt=""><div class="wait-main"><div class="wait-title">第 '+pending.level+' 关还在攒词</div><div class="wait-sub">'+pending.total+' / '+p.levelSize+' 词；或按当前词数封关</div></div>'+button('用这 '+pending.total+' 词封关','seal','sm ghost','data-level="'+pending.level+'"')+'</div>':'')+
+      (pending?'<div class="wait-card"><img class="wait-dog" src="assets/dog-sleep.png" alt=""><div class="wait-main"><div class="wait-title">第 '+pending.level+' 关还在攒词</div><div class="wait-sub">'+pending.total+' / '+p.levelSize+' 词；或按当前词数封关</div></div>'+button('用这 '+pending.total+' 词封关','seal','sm ghost','data-level="'+pending.level+'"')+'</div>':'')+
       '<p class="tiny muted help">D2 在本关 D1 正式完成次日解锁，D3 再隔一日。下一关 D1 在上一关 D1 完成次日解锁；缺席后可接着做。关卡完成不等于长期掌握。</p>'+
       '<form class="composer" data-form="add" autocomplete="off" style="margin-top:20px"><input id="composerInput" name="term" aria-label="录入单词" placeholder="单词 | 释义 | 词性" autocapitalize="none" spellcheck="false"><button class="go" type="submit" aria-label="收录">＋</button></form><p class="hint-line">收录到第 '+target+' 关 · 缺少释义、音标、词性或音频会自动联网补全，已有内容保留</p>'+
       '<div class="between" style="margin:22px 2px 4px"><span class="small muted">第 '+state.level+' 关 · '+list.length+' 词</span><div>'+button('开源词本','wordbooks','sm ghost')+' '+button('批量导入','importWords','sm ghost')+'</div></div>'+
-      (list.length?list.map(w=>wordRow(w,false)).join(''):'<div class="empty"><img src="assets/dog.svg" alt="" style="width:120px"><div>这一关还是空的</div><p class="small">从上方录入单词，也可批量导入词表</p></div>');
+      (list.length?list.map(w=>wordRow(w,false)).join(''):'<div class="empty"><img src="assets/dog-curious.png" alt="" style="width:120px"><div>这一关还是空的</div><p class="small">从上方录入单词，也可批量导入词表</p></div>');
     return shell(body,'边贝边记','home');
   }
   const WORD_PAGE_SIZE=100;
@@ -137,10 +137,10 @@
   }
   function meView() {
     const storage=storageInfo();
-    return shell('<div class="card card-pad row"><img src="assets/dog.svg" alt="" style="width:54px"><div><b>'+esc(user().phone.replace(/(\d{3})\d{4}(\d{4})/,'$1****$2'))+'</b><p class="small muted">账号会保存在本机</p></div></div><div class="section-title">学习设置</div><div class="list"><button class="list-item" data-act="cap"><div class="grow">每关词数<div class="sub">已封关或已开始的词表保持不变</div></div><span class="val">'+prefs().levelSize+' 词 ›</span></button><button class="list-item" data-act="limits"><div class="grow">每日新词上限<div class="sub">0 表示今天只复习，不限制录词</div></div><span class="val">'+prefs().dailyNewLimit+' 词 ›</span></button><button class="list-item" data-act="limits"><div class="grow">每批复习词数<div class="sub">只限制本批，不清除剩余到期或错词</div></div><span class="val">'+prefs().reviewBatchSize+' 词 ›</span></button><button class="list-item" data-act="levels"><div class="grow">阶段日程<div class="sub">正式完成日期、解锁日期与旧版迁移标记</div></div><span class="val arrow"></span></button></div><div class="section-title">数据与备份</div><div class="list">'+
+    return shell('<div class="card card-pad row"><img src="assets/dog-badge.png" alt="" style="width:54px"><div><b>'+esc(user().phone.replace(/(\d{3})\d{4}(\d{4})/,'$1****$2'))+'</b><p class="small muted">账号会保存在本机</p></div></div><div class="section-title">学习设置</div><div class="list"><button class="list-item" data-act="cap"><div class="grow">每关词数<div class="sub">已封关或已开始的词表保持不变</div></div><span class="val">'+prefs().levelSize+' 词 ›</span></button><button class="list-item" data-act="limits"><div class="grow">每日新词上限<div class="sub">0 表示今天只复习，不限制录词</div></div><span class="val">'+prefs().dailyNewLimit+' 词 ›</span></button><button class="list-item" data-act="limits"><div class="grow">每批复习词数<div class="sub">只限制本批，不清除剩余到期或错词</div></div><span class="val">'+prefs().reviewBatchSize+' 词 ›</span></button><button class="list-item" data-act="levels"><div class="grow">阶段日程<div class="sub">正式完成日期、解锁日期与旧版迁移标记</div></div><span class="val arrow"></span></button></div><div class="section-title">数据与备份</div><div class="list">'+
       [['export','导出备份','含词库、日程、进度、设置、复习、统计和中途练习'],['backup','恢复备份 / 合并词库','恢复需确认覆盖；合并仅新增词条，不累计日志'],['clear','清空当前账号词库','删除词库、日程和练习统计，其他本地账号不受影响'],['logout','退出登录','数据仍保留在此浏览器']].map(([a,t,sub])=>'<button class="list-item" data-act="'+a+'"><div class="grow">'+t+'<div class="sub">'+sub+'</div></div><span class="val arrow"></span></button>').join('')+'</div>'+
       (prefs().migrationNote?'<div class="notice" style="margin-top:16px"><b>旧版迁移 · '+prefs().migratedOn+'</b><p>'+esc(prefs().migrationNote)+'</p></div>':'')+
-      (desktop?'<div class="notice" style="margin-top:16px"><b>桌面版 '+VERSION+' · 数据约 '+storage.label+'</b><p>数据已保存到本机 SQLite 数据库，关闭程序后继续保留。</p><p class="tiny">'+esc(desktopDirectory)+'</p><p>旧网页版请先导出 JSON，再从上方恢复。更新安装不会主动清理数据，请定期导出到其他磁盘。</p><p>查词和词典音频需要网络；系统朗读取决于已安装的英语语音。</p></div>':'<div class="notice '+(storage.percent>=80?'error':'')+'" style="margin-top:16px"><b>本地存储占用约 '+storage.label+'</b><p>按常见浏览器 5 MB localStorage 上限估算，当前约 '+storage.percent+'%。'+(storage.percent>=80?'数据较多，请立即导出备份并考虑清理旧答题记录。':'请定期导出备份，避免浏览器清理站点数据。')+'</p></div><div class="notice" style="margin-top:16px"><b>仅本机保存，请定期导出</b><p>请始终用 http://localhost:18120/ 打开；不同主机名、端口、浏览器各自独立。若来自豆包网页，先在原网页导出 v3 备份，再在这里恢复。不会读取或合并其他站点的数据。</p><p>联网查词依赖公共词典/翻译服务，可能超时或有跨域、额度限制；请核对释义和词性。音频依赖网络或系统语音，离线可用性取决于浏览器和已安装的英语音色。</p><p>原缺失的狗图片已用本地 SVG 小狗替代，并非恢复原图。无云、社交、积分或 AI 生成功能。</p></div>') ,'我的','me');
+      (desktop?'<div class="notice" style="margin-top:16px"><b>桌面版 '+VERSION+' · 数据约 '+storage.label+'</b><p>数据已保存到本机 SQLite 数据库，关闭程序后继续保留。</p><p class="tiny">'+esc(desktopDirectory)+'</p><p>旧网页版请先导出 JSON，再从上方恢复。更新安装不会主动清理数据，请定期导出到其他磁盘。</p><p>查词和词典音频需要网络；系统朗读取决于已安装的英语语音。</p></div>':'<div class="notice '+(storage.percent>=80?'error':'')+'" style="margin-top:16px"><b>本地存储占用约 '+storage.label+'</b><p>按常见浏览器 5 MB localStorage 上限估算，当前约 '+storage.percent+'%。'+(storage.percent>=80?'数据较多，请立即导出备份并考虑清理旧答题记录。':'请定期导出备份，避免浏览器清理站点数据。')+'</p></div><div class="notice" style="margin-top:16px"><b>仅本机保存，请定期导出</b><p>请始终用 http://localhost:18120/ 打开；不同主机名、端口、浏览器各自独立。若来自豆包网页，先在原网页导出 v3 备份，再在这里恢复。不会读取或合并其他站点的数据。</p><p>联网查词依赖公共词典/翻译服务，可能超时或有跨域、额度限制；请核对释义和词性。音频依赖网络或系统语音，离线可用性取决于浏览器和已安装的英语音色。</p><p>小边牧头像、插画和应用图标已从原始文件还原。无云、社交、积分或 AI 生成功能。</p></div>') ,'我的','me');
   }
   function studyView() {
     const s=study();
@@ -154,10 +154,10 @@
       body='<div class="word-card"><h2>今日新词额度已满</h2><p class="help">已开始 '+quota.used+' / '+quota.limit+' 词。下一道未见新词仍保留在原队列，未显示、未扣额；明天或提高上限后继续。</p>'+button('检查额度并继续','resume','primary block')+button('调整学习限额','limits','ghost block')+button('保存并退出','saveExit','ghost block')+'</div>';
       body+=button('先做旧阶段 / 复习（保留新词队列）','oldFirst','ghost block');
     } else if(s.phase==='summary') {
-      body='<div class="done-wrap" style="padding-top:20px"><img src="assets/dog.svg" alt=""><h2>本批练习结束</h2><div class="done-stats"><div><b>'+firstCorrect+' / '+s.first.length+'</b><div class="tiny muted">首轮答对</div></div><div><b>'+(s.attempts-s.first.length)+'</b><div class="tiny muted">重试次数</div></div><div><b>'+s.queue.length+'</b><div class="tiny muted">待答 / 重学</div></div></div><p class="small muted">'+(s.mode==='d1'?'D1 分批不提前完成整关；所有词练完才记录正式完成日。':'首轮成绩保持不变，未解决错词仍留待复习。')+'</p>'+button('结算并继续今日学习','finishContinue','primary block')+button('完成并返回首页','finish','ghost block')+'</div>';
+      body='<div class="done-wrap" style="padding-top:20px"><img src="assets/dog-happy.png" alt=""><h2>本批练习结束</h2><div class="done-stats"><div><b>'+firstCorrect+' / '+s.first.length+'</b><div class="tiny muted">首轮答对</div></div><div><b>'+(s.attempts-s.first.length)+'</b><div class="tiny muted">重试次数</div></div><div><b>'+s.queue.length+'</b><div class="tiny muted">待答 / 重学</div></div></div><p class="small muted">'+(s.mode==='d1'?'D1 分批不提前完成整关；所有词练完才记录正式完成日。':'首轮成绩保持不变，未解决错词仍留待复习。')+'</p>'+button('结算并继续今日学习','finishContinue','primary block')+button('完成并返回首页','finish','ghost block')+'</div>';
     } else if(s.phase==='feedback') {
       const w=wordById(s.last.wid),f=w?E.learningFields(w):null;
-      body='<div class="word-card"><div class="'+(s.last.ok?'feedback-ok':'feedback-no')+'">'+(s.last.ok?'✓ 答对了':'✗ 再记一下')+(s.last.retry?' · 重试':'')+'</div>'+(w?'<div class="word-term">'+esc(w.term)+'</div><div class="word-phonetic">'+esc(w.phonetic)+'</div><div class="answer-line">目标：'+esc([f.pos,f.meaning].filter(Boolean).join(' · '))+'</div>'+exampleHTML(w):'<p>此词条已删除，历史答题与首轮统计保留。</p>')+(!s.last.ok&&s.last.input?'<div class="answer-line muted">你写的是：'+esc(s.last.input)+'</div>':'')+(!s.last.ok?'<p class="tiny muted">错词已保存，在本批其余词之后轮转重学；重试不抬高首轮成绩。</p>':'')+'</div><div class="summary-actions">'+button(s.queue.length?'继续下一题':'查看结果','next','primary block')+
+      body='<div class="word-card"><img src="assets/'+(s.last.ok?'dog-happy':'dog-curious')+'.png" alt="" class="dog-deco" style="width:100px;max-height:110px;object-fit:contain;margin-bottom:10px"><div class="'+(s.last.ok?'feedback-ok':'feedback-no')+'">'+(s.last.ok?'✓ 答对了':'✗ 再记一下')+(s.last.retry?' · 重试':'')+'</div>'+(w?'<div class="word-term">'+esc(w.term)+'</div><div class="word-phonetic">'+esc(w.phonetic)+'</div><div class="answer-line">目标：'+esc([f.pos,f.meaning].filter(Boolean).join(' · '))+'</div>'+exampleHTML(w):'<p>此词条已删除，历史答题与首轮统计保留。</p>')+(!s.last.ok&&s.last.input?'<div class="answer-line muted">你写的是：'+esc(s.last.input)+'</div>':'')+(!s.last.ok?'<p class="tiny muted">错词已保存，在本批其余词之后轮转重学；重试不抬高首轮成绩。</p>':'')+'</div><div class="summary-actions">'+button(s.queue.length?'继续下一题':'查看结果','next','primary block')+
         (canFinish && s.queue.length?button(s.mode==='review'?'结算本批并继续今日学习':'结算首轮并继续今日学习','finishContinue','ghost block'):'')+'</div>';
     } else if(s.phase==='ask' && (!E.learningFields(wordById(s.queue[0])).meaning || s.mode!=='d1' && !E.learningFields(wordById(s.queue[0])).pos)) {
       body='<div class="word-card"><h2>当前词条待补全</h2><p>请补全目标词义；中译英和听写还需词性。当前队列仍已保存。</p>'+button('编辑当前词条','edit','primary block','data-id="'+s.queue[0]+'"')+button('保存并退出','saveExit','ghost block')+'</div>';

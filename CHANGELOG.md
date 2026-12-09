@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3
+
+- Restored the original border collie badge, curious/happy/sleeping illustrations, favicon and touch icons from the user-supplied source archive.
+- Restored the original Windows ICO and generated remaining platform PNG sizes from the original 512px application icon.
+- Restored distinct illustrations for waiting, empty, answer feedback and completed practice states.
+
 ## 0.4.2
 
 - Bundled six ECDICT exam-tag vocabulary books with Chinese definitions, parts of speech and available phonetics.

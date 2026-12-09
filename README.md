@@ -28,7 +28,7 @@ npm run desktop:release
 
 输出：
 
-- `release/边贝边记.exe` 和 `release/边贝边记_0.4.2_x64-setup.exe`：可直接使用的发布文件。
+- `release/边贝边记.exe` 和 `release/边贝边记_0.4.3_x64-setup.exe`：可直接使用的发布文件。
 
 - `src-tauri/target/release/bianbei-bianji.exe`：主程序，前端资源内嵌。
 - `src-tauri/target/release/bundle/nsis/`：Windows 安装包。
