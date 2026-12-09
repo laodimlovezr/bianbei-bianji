@@ -1,7 +1,7 @@
 {
   "name": "bianbei-bianji",
   "private": true,
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "边贝边记：本地英语单词学习与复习应用",
   "engines": {
     "node": ">=18"
@@ -13,8 +13,8 @@
     "desktop:build": "tauri build",
     "desktop:release": "npm run desktop:build && npm run desktop:test && node scripts/publish-desktop.cjs",
     "start": "node server.cjs",
-    "check": "node --check engine.js && node --check app.js && node --check server.cjs && node --check desktop.js && node --check scripts/prepare-desktop.cjs",
-    "test": "node --test tests/engine.test.cjs tests/round2.test.cjs tests/server-lookup.test.cjs tests/lookup-browser.test.cjs tests/safety.test.cjs tests/desktop.test.cjs"
+    "check": "node --check engine.js && node --check app.js && node --check server.cjs && node --check desktop.js && node --check scripts/prepare-desktop.cjs && node --check wordbooks.js && node --check scripts/build-wordbooks.cjs && node --check scripts/publish-desktop.cjs",
+    "test": "node --test tests/engine.test.cjs tests/round2.test.cjs tests/server-lookup.test.cjs tests/lookup-browser.test.cjs tests/safety.test.cjs tests/desktop.test.cjs tests/wordbooks.test.cjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0"

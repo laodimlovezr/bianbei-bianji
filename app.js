@@ -1,7 +1,7 @@
 /* 边贝边记 · 本地版。业务状态与校验统一由 engine.js 提供。 */
 (async function () {
   'use strict';
-  const VERSION = '0.4.1';
+  const VERSION = '0.4.2';
   const E = window.Wordisle;
   const $ = selector => document.querySelector(selector);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -85,7 +85,7 @@
       (pending?'<div class="wait-card"><img class="wait-dog" src="assets/dog.svg" alt=""><div class="wait-main"><div class="wait-title">第 '+pending.level+' 关还在攒词</div><div class="wait-sub">'+pending.total+' / '+p.levelSize+' 词；或按当前词数封关</div></div>'+button('用这 '+pending.total+' 词封关','seal','sm ghost','data-level="'+pending.level+'"')+'</div>':'')+
       '<p class="tiny muted help">D2 在本关 D1 正式完成次日解锁，D3 再隔一日。下一关 D1 在上一关 D1 完成次日解锁；缺席后可接着做。关卡完成不等于长期掌握。</p>'+
       '<form class="composer" data-form="add" autocomplete="off" style="margin-top:20px"><input id="composerInput" name="term" aria-label="录入单词" placeholder="单词 | 释义 | 词性" autocapitalize="none" spellcheck="false"><button class="go" type="submit" aria-label="收录">＋</button></form><p class="hint-line">收录到第 '+target+' 关 · 缺少释义、音标、词性或音频会自动联网补全，已有内容保留</p>'+
-      '<div class="between" style="margin:22px 2px 4px"><span class="small muted">第 '+state.level+' 关 · '+list.length+' 词</span>'+button('批量导入','importWords','sm ghost')+'</div>'+
+      '<div class="between" style="margin:22px 2px 4px"><span class="small muted">第 '+state.level+' 关 · '+list.length+' 词</span><div>'+button('开源词本','wordbooks','sm ghost')+' '+button('批量导入','importWords','sm ghost')+'</div></div>'+
       (list.length?list.map(w=>wordRow(w,false)).join(''):'<div class="empty"><img src="assets/dog.svg" alt="" style="width:120px"><div>这一关还是空的</div><p class="small">从上方录入单词，也可批量导入词表</p></div>');
     return shell(body,'边贝边记','home');
   }
@@ -95,7 +95,7 @@
     state.wordPage=Math.min(Math.max(1,state.wordPage),pages);
     const levels=[...new Set(words().map(w=>w.level))].sort((a,b)=>a-b);
     const levelOptions='<option value="all">全部关卡</option>'+levels.map(level=>'<option value="'+level+'" '+(String(state.wordLevel)===String(level)?'selected':'')+'>第 '+level+' 关</option>').join('');
-    return shell('<div class="row"><input class="field" id="allSearch" aria-label="搜索单词、释义或词性" placeholder="搜索单词、释义或词性" value="'+esc(state.query)+'">'+button('导入','importWords','ghost')+'</div><div class="row filters"><select class="field" id="wordStatus" aria-label="筛选词条状态"><option value="all" '+(state.wordStatus==='all'?'selected':'')+'>全部状态</option><option value="fresh" '+(state.wordStatus==='fresh'?'selected':'')+'>未开始</option><option value="due" '+(state.wordStatus==='due'?'selected':'')+'>到期 / 重学</option><option value="key" '+(state.wordStatus==='key'?'selected':'')+'>重点</option><option value="stable" '+(state.wordStatus==='stable'?'selected':'')+'>稳定掌握</option></select><select class="field" id="wordLevel" aria-label="筛选关卡">'+levelOptions+'</select></div><div class="between"><div class="section-title" id="allCount">共 '+list.length+' 个词</div><div id="allPages" class="tiny muted"></div></div><div id="allRows">'+wordListHtml(list.slice((state.wordPage-1)*WORD_PAGE_SIZE,state.wordPage*WORD_PAGE_SIZE))+'</div>','单词','all');
+    return shell('<div class="row"><input class="field" id="allSearch" aria-label="搜索单词、释义或词性" placeholder="搜索单词、释义或词性" value="'+esc(state.query)+'">'+button('开源词本','wordbooks','ghost')+button('导入','importWords','ghost')+'</div><div class="row filters"><select class="field" id="wordStatus" aria-label="筛选词条状态"><option value="all" '+(state.wordStatus==='all'?'selected':'')+'>全部状态</option><option value="fresh" '+(state.wordStatus==='fresh'?'selected':'')+'>未开始</option><option value="due" '+(state.wordStatus==='due'?'selected':'')+'>到期 / 重学</option><option value="key" '+(state.wordStatus==='key'?'selected':'')+'>重点</option><option value="stable" '+(state.wordStatus==='stable'?'selected':'')+'>稳定掌握</option></select><select class="field" id="wordLevel" aria-label="筛选关卡">'+levelOptions+'</select></div><div class="between"><div class="section-title" id="allCount">共 '+list.length+' 个词</div><div id="allPages" class="tiny muted"></div></div><div id="allRows">'+wordListHtml(list.slice((state.wordPage-1)*WORD_PAGE_SIZE,state.wordPage*WORD_PAGE_SIZE))+'</div>','单词','all');
   }
   function filteredWords() {
     const q=state.query.toLowerCase(),today=store.today(),dueIds=new Set(E.dueWords(db(),user().id,today).map(w=>w.id));
@@ -174,13 +174,32 @@
     return '<div class="study">'+(state.error?'<div class="notice error" role="alert">'+esc(state.error)+'</div>':'')+header+body+'<p class="session-metric">首轮已完成 '+s.first.length+' / '+s.items.length+'，答对 '+firstCorrect+' · 重试 '+(s.attempts-s.first.length)+' 次 · 剩余 '+s.queue.length+' 词<br>退出会保存；个人重点不影响到期或重学义务。</p></div>';
   }
   function exampleHTML(w) {return '<div class="example">'+(w.example?'<span class="tiny muted">收录例句</span><p>'+esc(w.example)+'</p>':'<p class="small muted">暂无例句，可在词表编辑补充。</p>')+'</div>';}
+  function wordbookPreview(bookId,limit=100){
+    const plan=window.Wordbooks.plan(window.WordbookCatalog,bookId,words(),limit);
+    return '<p>本词本 '+plan.total+' 词 · 已收录 '+plan.duplicates+' 词 · 还可添加 '+plan.remaining+' 词</p><p><b>本次添加 '+plan.rows.length+' 词</b>，按词库词频顺序跳过已有词；再次导入会接着添加剩余词。</p>'+
+      (plan.rows.length?'<ul>'+plan.rows.slice(0,6).map(row=>'<li><b>'+esc(row.term)+'</b> · '+esc(row.meaning.replace(/\n/g,'；').slice(0,90))+'</li>').join('')+'</ul>':'<p>这个词本已全部收录，可换一个词本。</p>');
+  }
+  function wordbooksView(){
+    const catalog=window.WordbookCatalog;
+    if(!catalog?.books?.length||!window.Wordbooks)return '<h3>开源词本</h3><p class="notice error">词本资源未载入，请重新安装最新版客户端。</p>';
+    const first=catalog.books[0];
+    return '<h3>开源词本</h3><p class="small muted">内置中文释义、词性和可用音标，无需账号、API Key 或联网下载。词表按 ECDICT 的考试标签整理，供学习参考。</p><form data-form="wordbook" class="stack"><label class="field-label">选择词本<select class="field" name="book">'+catalog.books.map(book=>'<option value="'+esc(book.id)+'">'+esc(book.name)+' · '+book.entries.length+' 词</option>').join('')+'</select></label><label class="field-label">本次导入数量<select class="field" name="limit"><option value="20">20 词 · 先试一组</option><option value="100" selected>100 词</option><option value="500">500 词</option></select></label><div id="wordbookPreview" class="notice" aria-live="polite">'+wordbookPreview(first.id)+'</div><p class="small muted">仅新增当前账号未收录的词，按每关词数自动分关；每日新词限额继续生效。保留已有释义、重点标记和学习进度。发音使用系统英语语音，可在编辑页按需联网查词。</p><button class="btn primary block" type="submit">添加到我的词库</button></form><details style="margin-top:16px"><summary>来源与开源许可</summary><p class="small">'+esc(catalog.source.name)+' · '+esc(catalog.source.license)+'<br>'+esc(catalog.source.url)+'</p><p class="tiny muted">这是开源词库的标签分类，不代表官方完整考试大纲；部分词条可能缺少音标，多义词可在编辑页选择本轮目标词义。</p><pre class="tiny" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(catalog.source.licenseText)+'</pre></details>';
+  }
+  function updateWordbookPreview(){
+    const form=document.querySelector('form[data-form="wordbook"]'),preview=$('#wordbookPreview');
+    if(!form||!preview)return;
+    const plan=window.Wordbooks.plan(window.WordbookCatalog,form.elements.book.value,words(),Number(form.elements.limit.value));
+    preview.innerHTML=wordbookPreview(form.elements.book.value,Number(form.elements.limit.value));
+    form.querySelector('button[type="submit"]').disabled=!plan.rows.length;
+  }
   function modalView() {
     if(!state.modal) return '';
     const m=state.modal;let body='';
     if(m.type==='edit') {
       const w=wordById(m.id);if(!w) return '';
       body='<h3>编辑 '+esc(w.term)+'</h3><form data-form="edit" data-id="'+w.id+'" class="stack">'+field('term','单词',w.term,'maxlength="40" required')+field('meaning','收录释义（保留原词义）',w.meaning)+field('posCn','收录词性，如 名词 / 动词',w.posCn)+field('targetMeaning','本轮目标词义（留空沿用收录释义）',w.targetMeaning)+field('targetPos','本轮目标词性（留空沿用收录词性）',w.targetPos)+'<p class="tiny muted">可指定一个学习义项；中文提示并非唯一同义表达，判题仅接受当前英文词条，大小写和空格归一化，差字母仍算错。</p>'+field('phonetic','音标',w.phonetic)+field('example','例句（仅使用你收录的内容）',w.example)+'<label class="small"><input name="key" type="checkbox" '+(w.key?'checked':'')+'> 个人重点（不影响到期/重学义务）</label><button class="btn primary block" type="submit">保存</button>'+button('联网重新查词','lookup','soft block','data-id="'+w.id+'"')+button('删除词条','delete','danger block','data-id="'+w.id+'"')+'</form>';
-    } else if(m.type==='importWords') body='<h3>批量导入词表</h3><form data-form="words" class="stack"><p class="small muted">每行：单词 | 释义 | 音标 | 例句 | 词性。支持 Tab、CSV、竖线。规范化单词后去重；缺少释义、音标、词性或音频会自动联网补全，已有内容保留。</p><label class="field-label">词表<textarea class="field" name="text" required placeholder="apple | 苹果 | /ˈæpəl/ | | 名词"></textarea></label><div id="importPreview" class="notice">输入词表后显示预览</div><label class="field-label">选择词表文件<input id="wordFile" type="file" accept=".txt,.csv,.tsv"></label><button class="btn primary block" type="submit">导入词表</button></form>';
+    } else if(m.type==='wordbooks') body=wordbooksView();
+    else if(m.type==='importWords') body='<h3>批量导入词表</h3><form data-form="words" class="stack"><p class="small muted">每行:单词 | 释义 | 音标 | 例句 | 词性。支持 Tab、CSV、竖线。规范化单词后去重;缺少释义、音标、词性或音频会自动联网补全,已有内容保留。</p><label class="field-label">词表<textarea class="field" name="text" required placeholder="apple | 苹果 | /ˈæpəl/ | | 名词"></textarea></label><div id="importPreview" class="notice">输入词表后显示预览</div><label class="field-label">选择词表文件<input id="wordFile" type="file" accept=".txt,.csv,.tsv"></label><button class="btn primary block" type="submit">导入词表</button></form>';
     else if(m.type==='cap') body='<h3>每关单词数</h3><form data-form="cap" class="stack">'+field('n','5—200 个词',prefs().levelSize,'type="number" min="5" max="200" required')+'<p class="tiny muted">已有正式练习与封关词表保持不变。</p><button class="btn primary block" type="submit">保存设置</button></form>';
     else if(m.type==='limits') body='<h3>学习限额</h3><form data-form="limits" class="stack">'+field('daily','每日新词上限（0—200）',prefs().dailyNewLimit,'type="number" min="0" max="200" required')+field('batch','每批复习词数（1—30）',prefs().reviewBatchSize,'type="number" min="1" max="30" required')+'<p class="small muted">新词按本地自然日首次显示 D1 的不同词计，不按录入数、答题或重试计。0 只暂停未见新词；旧阶段与复习不受影响。降低上限保留已见题及进度，未见题到明天或提高后继续。复习批次设置从下一批生效。</p><button class="btn primary block" type="submit">保存限额</button></form>';
     else if(m.type==='pause') body='<h3>退出与重新开始</h3><p class="help">本题、反馈、首轮成绩和剩余队列已自动保存。保存退出后可从首页继续同一练习。</p><div class="stack">'+button('保存并退出','saveExit','primary block')+button('继续当前练习','close','ghost block')+button('本批从头再练（保留首轮统计）','restart','ghost block')+'</div><p class="tiny muted">从头再练只重排本批队列，不清除首次新词额度或历史答案；已答词再次作答算重试。</p>';
@@ -189,7 +208,7 @@
       const ls=E.levelsOf(db(),user().id,store.today());
       body='<h3>关卡与正式日程</h3>'+(ls.length?ls.map(l=>'<div class="card card-pad" style="margin-bottom:10px"><div class="between"><b>第 '+l.level+' 关 · '+l.total+' 词</b>'+button('查看词表','pickLevel','sm ghost','data-level="'+l.level+'"')+'</div><p class="tiny muted">'+[1,2,3].map(n=>{const s=l.schedule['d'+n];return 'D'+n+'：'+(s.skipped?'无重点词，免考':s.doneOn?'正式完成 '+s.doneOn:s.legacyDone?'旧版已练，日期未知':s.availableOn?'最早 '+s.availableOn:'等待前一阶段');}).join('<br>')+'</p><span class="pill">'+(l.completed?'关卡阶段已完成':l.ready?'已成关':'攒词中')+'</span></div>').join(''):'<p class="small muted">尚未录词</p>');
     }
-    return '<div class="sheet-mask" data-act="mask"><section class="sheet" role="dialog" aria-modal="true" aria-label="'+esc({'edit':'编辑单词','importWords':'批量导入','cap':'每关词数','limits':'学习限额','pause':'退出与重新开始','backup':'导入备份','levels':'阶段日程'}[m.type])+'"><button class="icon-btn" data-act="close" aria-label="关闭弹层" style="display:block;margin-left:auto">×</button>'+body+'</section></div>';
+    return '<div class="sheet-mask" data-act="mask"><section class="sheet" role="dialog" aria-modal="true" aria-label="'+esc({'edit':'编辑单词','importWords':'批量导入','wordbooks':'开源词本','cap':'每关词数','limits':'学习限额','pause':'退出与重新开始','backup':'导入备份','levels':'阶段日程'}[m.type])+'"><button class="icon-btn" data-act="close" aria-label="关闭弹层" style="display:block;margin-left:auto">×</button>'+body+'</section></div>';
   }
   function render() {
     if(store.corruptRaw){ $('#app').innerHTML=recoveryView();return; }
@@ -198,6 +217,7 @@
     const route=(location.hash||'#/home').replace(/^#\/?/,'').split('/')[0];
     $('#app').innerHTML=(route==='study'?studyView():route==='all'?allView():route==='stats'?statsView():route==='me'?meView():homeView())+modalView();
     if(route==='all')renderAllResults();
+    if(state.modal?.type==='wordbooks')updateWordbookPreview();
   }
   async function hashPassword(pw,salt,stored) {
     const alg=stored?.startsWith('plain:')?'plain':'pbkdf2';
@@ -336,7 +356,7 @@
         case 'go':go(el.dataset.to);break;
         case 'home':go('#/home');break;
         case 'authMode':state.auth=state.auth==='reg'?'login':'reg';state.error='';render();break;
-        case 'levels':case 'cap':case 'limits':case 'pause':case 'backup':case 'importWords':state.modal={type:a};render();break;
+        case 'levels':case 'cap':case 'limits':case 'pause':case 'backup':case 'importWords':case 'wordbooks':state.modal={type:a};render();break;
         case 'edit':state.modal={type:'edit',id:el.dataset.id};render();break;
         case 'close':case 'mask':state.modal=null;render();break;
         case 'wordPage':state.wordPage=Number(el.dataset.page)||1;renderAllResults();break;
@@ -394,6 +414,12 @@
       else if(kind==='edit'){
         await store.editWord(form.dataset.id,{term:String(fd.get('term')),meaning:String(fd.get('meaning')),posCn:String(fd.get('posCn')),targetMeaning:String(fd.get('targetMeaning')),targetPos:String(fd.get('targetPos')),phonetic:String(fd.get('phonetic')),example:String(fd.get('example')),key:fd.get('key')==='on'});
         state.modal=null;render();toast('已保存');
+      }else if(kind==='wordbook'){
+        const plan=window.Wordbooks.plan(window.WordbookCatalog,String(fd.get('book')),words(),Number(fd.get('limit')));
+        if(!plan.rows.length)throw new Error('这个词本已全部收录，可换一个词本');
+        const ids=await store.addWords(plan.rows);
+        state.modal=null;state.level=ids.length?wordById(ids[0]).level:state.level;render();
+        toast('已从「'+plan.book.name+'」新增 '+ids.length+' 词，已有词条和学习进度已保留');
       }else if(kind==='words'){
         const rows=parseRows(fd.get('text'));if(!rows.length)throw new Error('没有解析到单词');
         const invalid=rows.filter(r=>!validImportTerm(r.term));if(invalid.length)throw new Error('有 '+invalid.length+' 行不是合法英文单词或短语，请先修正');
@@ -415,6 +441,7 @@
     if(event.target.id==='wordStatus'){state.wordStatus=event.target.value;state.wordPage=1;renderAllResults();}
     if(event.target.id==='wordLevel'){state.wordLevel=event.target.value;state.wordPage=1;renderAllResults();}
     if(event.target.name==='text' && state.modal?.type==='importWords')updateImportPreview();
+    if(['book','limit'].includes(event.target.name)&&state.modal?.type==='wordbooks')updateWordbookPreview();
   }
   document.addEventListener('input',updateSearch);
   document.addEventListener('change',updateSearch);

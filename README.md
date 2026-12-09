@@ -28,12 +28,22 @@ npm run desktop:release
 
 输出：
 
-- `release/边贝边记.exe` 和 `release/边贝边记_0.4.1_x64-setup.exe`：可直接使用的发布文件。
+- `release/边贝边记.exe` 和 `release/边贝边记_0.4.2_x64-setup.exe`：可直接使用的发布文件。
 
 - `src-tauri/target/release/bianbei-bianji.exe`：主程序，前端资源内嵌。
 - `src-tauri/target/release/bundle/nsis/`：Windows 安装包。
 
 开发运行：`npm run desktop:dev`。准备脚本只复制实际运行资源，不把 `.git`、源码存档和验收资料打进客户端。
+
+## 内置开源词本
+
+0.4.2 起，在首页或「单词」页点击「开源词本」，可预览并导入四级、六级、考研、高考、雅思、托福六套参考词表。每次可新增 20 / 100 / 500 词，重复操作会跳过已收录词；不同词本重叠部分也按单词去重，保留已有词条和学习进度。导入按每关词数自动分关，每日新词额度继续生效。
+
+词本随客户端内置，导入和阅读释义无需联网。包含中文、词性及可用音标，共 11,306 个去重词条；349 词缺音标。不包含录音和例句，发音使用系统英语语音，编辑页仍可按需联网补全。
+
+来源为 [ECDICT](https://github.com/skywind3000/ECDICT)，按项目考试标签整理，属于参考词库，不能视为官方最新完整考试大纲。许可和来源见 [第三方声明](THIRD_PARTY_NOTICES.md)，应用内也可展开「来源与开源许可」查看 MIT 全文。
+
+重建词表时先下载 `开源词库调研.md` 中固定提交的完整 `ecdict.csv`，然后运行 `node scripts/build-wordbooks.cjs /path/to/ecdict.csv`；脚本会核对 Git blob 哈希并生成共享词条、标签索引及 `assets/wordbooks/provenance.json`。日常编译直接使用已生成资源，无需重新下载 66 MB 源文件。
 
 ## 测试
 

@@ -1,0 +1,45 @@
+{
+  "source": "https://github.com/skywind3000/ECDICT",
+  "commit": "39cfb9672c0906b63569e0453c2e6abfb9ab182a",
+  "sourceSha256": "d1ecbdf9ee2b920afb6f430ca6b6bb9f559588cf0dff86e04bd255f9390843cc",
+  "sourceBytes": 66009548,
+  "examRows": 11433,
+  "filtered": 127,
+  "uniqueEntries": 11306,
+  "missingPhonetic": 349,
+  "books": [
+    {
+      "id": "cet4",
+      "name": "大学英语四级参考词本",
+      "count": 3841
+    },
+    {
+      "id": "cet6",
+      "name": "大学英语六级参考词本",
+      "count": 5395
+    },
+    {
+      "id": "ky",
+      "name": "考研英语参考词本",
+      "count": 4791
+    },
+    {
+      "id": "gk",
+      "name": "高考英语参考词本",
+      "count": 3658
+    },
+    {
+      "id": "ielts",
+      "name": "雅思参考词本",
+      "count": 4999
+    },
+    {
+      "id": "toefl",
+      "name": "托福参考词本",
+      "count": 6907
+    }
+  ],
+  "catalogBytes": 1666397,
+  "catalogSha256": "4bdcdc53086d6874035d624340eebc677ffebc3066276b6e0da0299fe1d4fcef",
+  "transform": "Filter exact exam tags; normalize/deduplicate word forms; require Chinese translation and recognizable POS; sort by positive BNC rank then FRQ fallback; retain phonetic if present. No audio or examples bundled."
+}

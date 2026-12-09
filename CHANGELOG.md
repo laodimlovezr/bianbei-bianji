@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2
+
+- Bundled six ECDICT exam-tag vocabulary books with Chinese definitions, parts of speech and available phonetics.
+- Added offline previews and 20/100/500-word imports that skip existing vocabulary and preserve study progress.
+- Included the upstream MIT license, pinned source revision, generation script and provenance checksums.
+- Added batch, overlap, persistence and real desktop wordbook import checks.
+
 ## 0.4.1
 
 - Fixed disabled registration/login buttons after switching forms or a failed submission.

@@ -34,6 +34,13 @@
       await wait(async()=>{const d=await db();return d.studies[d.session]?.phase==='feedback';});
       await invoke('finish_smoke',{result:{ok:true,restart:true,results:[...results,'实际客户端点击注册、录词、答错并保存到 SQLite']}});return;
     }
+    if(data.words.length===41&&!data.studies[data.session]){
+      if(!data.prefs[data.session].schedules[1].d1.doneOn||data.words.some(word=>!word.meaning||!word.posCn))throw Error('词本或原学习进度未正确恢复');
+      click('wordbooks');await wait(()=>document.querySelector('form[data-form="wordbook"]'));
+      if(!document.querySelector('#wordbookPreview').textContent.includes('已收录 40 词'))throw Error('重新启动后词本去重预览错误');
+      results.push('再次退出重开，40个词本单词、原词条及原学习进度均保留，词本去重预览正确');
+      await invoke('finish_smoke',{result:{ok:true,results}});return;
+    }
     results.push('退出客户端后重新启动，账号与词条仍保留');
     if(!document.querySelector('[data-act="next"]'))click('today');await wait(()=>document.querySelector('[data-act="next"]'));
     data=await db();const study=data.studies[data.session];
@@ -43,6 +50,20 @@
     document.querySelector('[data-act="self"][data-ok="1"]').click();await wait(()=>document.querySelector('[data-act="next"]'));click('next');await wait(()=>document.querySelector('[data-act="finishContinue"]'));
     click('finishContinue');await wait(async()=>{const d=await db();return !d.studies[d.session]&&!!d.prefs[d.session].schedules[1].d1.doneOn;});
     results.push('错词重试、结算和自然日阶段保存通过');
-    await invoke('finish_smoke',{result:{ok:true,results}});
+    const before=await db(),original=JSON.stringify(before.words[0]),doneOn=before.prefs[before.session].schedules[1].d1.doneOn;
+    for(const expected of [21,41]){
+      click('wordbooks');await wait(()=>document.querySelector('form[data-form="wordbook"]'));
+      const form=document.querySelector('form[data-form="wordbook"]');
+      if(form.elements.book.options.length!==6)throw Error('六个词本未完整打包');
+      form.elements.limit.value='20';form.elements.limit.dispatchEvent(new Event('change',{bubbles:true}));
+      if(!document.querySelector('#wordbookPreview').textContent.includes('本次添加 20 词'))throw Error('词本预览未随数量更新');
+      form.querySelector('button[type="submit"]').click();
+      await wait(async()=>{const value=await db();return value.words.length===expected&&!document.querySelector('form[data-form="wordbook"]');});
+    }
+    const after=await db();
+    if(JSON.stringify(after.words[0])!==original||after.prefs[after.session].schedules[1].d1.doneOn!==doneOn)throw Error('词本导入覆盖了原词或进度');
+    if(new Set(after.words.map(word=>word.term.toLowerCase())).size!==41)throw Error('重复导入产生重复词条');
+    results.push('六套词本离线加载、20词预览、再次导入跳过重复词，原词条与阶段进度保持');
+    await invoke('finish_smoke',{result:{ok:true,restart:true,results}});
   }catch(e){await invoke('finish_smoke',{result:{ok:false,error:String(e),results}});}
 })();

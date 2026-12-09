@@ -1,0 +1,2 @@
+# Keep generated asset bytes stable for the provenance SHA-256 checks.
+assets/wordbooks/* text eol=lf
