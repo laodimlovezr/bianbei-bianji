@@ -17,6 +17,7 @@
       };
     },
     confirm:message=>invoke('confirm_action',{message}),
+    remind:(title,body)=>invoke('show_reminder',{title,body}),
     exportFile:(name,body)=>invoke('export_file',{name,body}),
     lookup:term=>invoke('lookup_word',{term}),
     checkUpdate:()=>invoke('check_update'),

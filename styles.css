@@ -26,28 +26,27 @@
   --radius: 20px;
 }
 
-/* 保持米色基底，不跟随系统切深色。想开深色时把下面这段的注释去掉即可。
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #17140f;
-    --bg-2: #1d1913;
-    --glow: #241e16;
-    --paper: #221d16;
-    --ink: #f5eee0;
-    --ink-2: #d3c7b3;
-    --muted: #9c8f76;
-    --line: #352d22;
-    --line-2: #2a2419;
-    --fill: #2b2419;
-    --fill-2: #3d3425;
-    --solid: #f5eee0;
-    --solid-ink: #17140f;
-    --warm: #d8a468;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 16px 34px -24px rgba(0, 0, 0, .9);
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35), 0 8px 18px -14px rgba(0, 0, 0, .8);
-  }
+/* 深色模式：默认保持米色基底，由「我的 → 学习设置 → 深色模式」手动切换；
+   选择保存在本机 localStorage（bianbei.theme），不跟随系统。 */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #17140f;
+  --bg-2: #1d1913;
+  --glow: #241e16;
+  --paper: #221d16;
+  --ink: #f5eee0;
+  --ink-2: #d3c7b3;
+  --muted: #9c8f76;
+  --line: #352d22;
+  --line-2: #2a2419;
+  --fill: #2b2419;
+  --fill-2: #3d3425;
+  --solid: #f5eee0;
+  --solid-ink: #17140f;
+  --warm: #d8a468;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 16px 34px -24px rgba(0, 0, 0, .9);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35), 0 8px 18px -14px rgba(0, 0, 0, .8);
 }
-*/
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; }

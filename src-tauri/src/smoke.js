@@ -58,6 +58,35 @@
         const backupText=document.querySelector('.sheet').textContent;
         if(!backupText.includes('选择备份文件夹')||!backupText.includes('尚未开启'))throw Error('自动备份弹层异常：'+backupText.slice(0,160));
         results.push('自动备份入口打开正常，未开启时显示选择文件夹说明');
+        document.querySelector('.sheet [data-act="close"]')?.click();
+        await wait(()=>document.querySelector('[data-act="exportWords"]'));
+        click('exportWords');
+        await wait(()=>document.querySelector('[data-act="exportCsv"]')&&document.querySelector('[data-act="exportAnki"]'));
+        results.push('设置页提供词表导出入口（CSV / Anki TSV）');
+        document.querySelector('.sheet [data-act="close"]')?.click();
+        await wait(()=>document.querySelector('[data-act="reminder"]'));
+        click('reminder');
+        await wait(()=>document.querySelector('form[data-form="reminder"]'));
+        const reminderForm=document.querySelector('form[data-form="reminder"]');
+        reminderForm.elements.namedItem('enabled').checked=true;reminderForm.elements.namedItem('time').value='21:30';reminderForm.requestSubmit();
+        await wait(()=>document.querySelector('[data-act="reminder"]')?.textContent.includes('每天 21:30'));
+        results.push('学习提醒可开启并保存时间');
+        click('reminder');
+        await wait(()=>document.querySelector('form[data-form="reminder"]'));
+        const reminderOff=document.querySelector('form[data-form="reminder"]');
+        reminderOff.elements.namedItem('enabled').checked=false;reminderOff.requestSubmit();
+        await wait(()=>document.querySelector('[data-act="reminder"]')?.textContent.includes('未开启'));
+        click('theme');
+        await wait(()=>document.documentElement.dataset.theme==='dark');
+        click('theme');
+        await wait(()=>document.documentElement.dataset.theme==='light');
+        results.push('深色模式可切换深/浅并立即生效');
+        location.hash='#/all';await wait(()=>document.querySelector('[data-act="quiz"]'));
+        click('quiz');
+        await wait(()=>document.querySelector('form[data-form="quizStart"]'));
+        document.querySelector('form[data-form="quizStart"] .btn.primary').click();
+        await wait(()=>location.hash==='#/quiz'&&document.querySelector('.progress-note')?.textContent.includes('自由自测'));
+        results.push('单词页可开始自由自测，进入不计入统计的答题界面');
         await invoke('finish_smoke',{result:{ok:true,results}});return;
       }
     results.push('退出客户端后重新启动，账号与词条仍保留');
@@ -73,7 +102,8 @@
     for(const expected of [21,41]){
       click('wordbooks');await wait(()=>document.querySelector('form[data-form="wordbook"]'));
       const form=document.querySelector('form[data-form="wordbook"]');
-      if(form.elements.book.options.length!==6)throw Error('六个词本未完整打包');
+      if(form.elements.book.options.length!==7)throw Error('高频核心词与六套词本未完整载入');
+      if(form.elements.book.options[0].value!=='core'||!form.elements.book.options[0].textContent.includes('高频核心词'))throw Error('默认词本应为高频核心词');
       form.elements.limit.value='20';form.elements.limit.dispatchEvent(new Event('change',{bubbles:true}));
       if(!document.querySelector('#wordbookPreview').textContent.includes('本次添加 20 词'))throw Error('词本预览未随数量更新');
       form.querySelector('button[type="submit"]').click();
@@ -82,7 +112,7 @@
     const after=await db();
     if(JSON.stringify(after.words[0])!==original||after.prefs[after.session].schedules[1].d1.doneOn!==doneOn)throw Error('词本导入覆盖了原词或进度');
     if(new Set(after.words.map(word=>word.term.toLowerCase())).size!==41)throw Error('重复导入产生重复词条');
-    results.push('六套词本离线加载、20词预览、再次导入跳过重复词，原词条与阶段进度保持');
+    results.push('高频核心词与六套词本离线加载、20词预览、再次导入跳过重复词，原词条与阶段进度保持');
     await invoke('finish_smoke',{result:{ok:true,restart:true,results}});
   }catch(e){await invoke('finish_smoke',{result:{ok:false,error:String(e),results}});}
 })();

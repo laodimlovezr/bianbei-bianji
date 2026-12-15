@@ -3,6 +3,8 @@ use serde_json::Value;
 use std::{path::Path, sync::Mutex};
 
 pub struct Database(pub Mutex<Connection>);
+/// 恢复副本的最小间隔（秒）：5 分钟内的连续保存共用上一份恢复副本。
+const SNAPSHOT_INTERVAL_SECS: i64 = 300;
 impl Database {
     pub fn open(path: &Path) -> Result<Self, String> {
         let db = Connection::open(path).map_err(|e| e.to_string())?;
@@ -57,9 +59,19 @@ impl Database {
             return Err("数据已在其他窗口更新，请重新打开客户端".into());
         }
         if let Some(raw) = old {
-            tx.execute("INSERT INTO recovery(body) VALUES (?1)", params![raw])
+            // 大词库每次保存都整库写入；恢复副本最多每 5 分钟保留一份，避免每次答题都写两份整库。
+            let recent: bool = tx
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM recovery WHERE CAST(strftime('%s', saved_at) AS INTEGER) > CAST(strftime('%s','now') AS INTEGER) - ?1)",
+                    params![SNAPSHOT_INTERVAL_SECS],
+                    |row| row.get(0),
+                )
                 .map_err(|e| e.to_string())?;
-            tx.execute("DELETE FROM recovery WHERE id NOT IN (SELECT id FROM recovery ORDER BY id DESC LIMIT 3)",[]).map_err(|e|e.to_string())?;
+            if !recent {
+                tx.execute("INSERT INTO recovery(body) VALUES (?1)", params![raw])
+                    .map_err(|e| e.to_string())?;
+                tx.execute("DELETE FROM recovery WHERE id NOT IN (SELECT id FROM recovery ORDER BY id DESC LIMIT 3)",[]).map_err(|e|e.to_string())?;
+            }
         }
         tx.execute("INSERT INTO documents(id,body) VALUES(1,?1) ON CONFLICT(id) DO UPDATE SET body=excluded.body",params![body]).map_err(|e|e.to_string())?;
         tx.commit().map_err(|e| e.to_string())
@@ -108,6 +120,38 @@ mod tests {
         d.write(raw, 0).unwrap();
         assert!(d.write("broken", 1).is_err());
         assert_eq!(d.read().unwrap().as_deref(), Some(raw));
+    }
+    #[test]
+    fn recovery_snapshots_are_throttled_and_trimmed() {
+        let d = db();
+        for (i, rev) in [1u64, 2, 3].into_iter().enumerate() {
+            d.write(&format!(r#"{{"v":5,"revision":{rev}}}"#), i as u64)
+                .unwrap();
+        }
+        let count = || -> i64 {
+            d.0.lock()
+                .unwrap()
+                .query_row("SELECT count(*) FROM recovery", [], |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(count(), 1, "5 分钟内的连续保存只保留一份恢复副本");
+        // 把现有快照时间拨回 10 分钟前，下一次保存应新增快照，且最多保留 3 份
+        for _ in 0..4 {
+            d.0.lock()
+                .unwrap()
+                .execute(
+                    "UPDATE recovery SET saved_at = datetime('now','-10 minutes')",
+                    [],
+                )
+                .unwrap();
+            let rev = d.read().unwrap().unwrap();
+            let current: u64 = serde_json::from_str::<Value>(&rev).unwrap()["revision"]
+                .as_u64()
+                .unwrap();
+            d.write(&format!(r#"{{"v":5,"revision":{}}}"#, current + 1), current)
+                .unwrap();
+        }
+        assert_eq!(count(), 3, "恢复副本上限为 3 份");
     }
     #[test]
     fn reset_archives_before_deleting() {

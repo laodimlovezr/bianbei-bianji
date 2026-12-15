@@ -340,20 +340,49 @@ async fn confirm_action(message: String) -> Result<bool, String> {
     .map_err(|e| e.to_string())
 }
 #[tauri::command]
+async fn show_reminder(app: tauri::AppHandle, title: String, body: String) -> Result<bool, String> {
+    let title: String = title.chars().take(80).collect();
+    let body: String = body.chars().take(400).collect();
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        rfd::MessageDialog::new()
+            .set_title(title)
+            .set_description(body)
+            .set_buttons(rfd::MessageButtons::OkCancel)
+            .set_level(rfd::MessageLevel::Info)
+            .show()
+            == rfd::MessageDialogResult::Ok
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+#[tauri::command]
 async fn export_file(name: String, body: String) -> Result<bool, String> {
     if body.len() > 64 * 1024 * 1024 {
         return Err("备份文件过大".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
+        let file_name = std::path::Path::new(&name)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("backup.json")
+            .to_string();
+        let lower = file_name.to_lowercase();
+        let (title, filter_name, extensions): (&str, &str, &[&str]) = if lower.ends_with(".csv") {
+            ("导出边贝边记词表", "CSV 表格", &["csv"])
+        } else if lower.ends_with(".tsv") {
+            ("导出边贝边记词表", "Anki TSV 卡片", &["tsv", "txt"])
+        } else {
+            ("保存边贝边记备份", "JSON备份", &["json"])
+        };
         let file = rfd::FileDialog::new()
-            .set_title("保存边贝边记备份")
-            .set_file_name(
-                std::path::Path::new(&name)
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("backup.json"),
-            )
-            .add_filter("JSON备份", &["json"])
+            .set_title(title)
+            .set_file_name(&file_name)
+            .add_filter(filter_name, extensions)
             .save_file();
         match file {
             Some(path) => {
@@ -602,6 +631,7 @@ fn main() {
             reset_database,
             lookup_word,
             confirm_action,
+            show_reminder,
             export_file,
             data_directory,
             check_update,

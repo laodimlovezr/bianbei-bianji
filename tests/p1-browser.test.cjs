@@ -118,7 +118,8 @@ test('P1 界面：懒加载词本、错词专项、筛选排序、详情、撤�
     await evalJS("document.querySelector('[data-act=\"wordbooks\"]').click();true");
     await waitFor(()=>evalJS('!!document.querySelector(\'form[data-form="wordbook"]\')'),'词本弹层');
     assert.equal(await evalJS('typeof window.WordbookCatalog'),'object');
-    assert.equal(await evalJS('document.querySelector(\'form[data-form="wordbook"]\').elements.book.options.length'),6);
+    assert.equal(await evalJS('document.querySelector(\'form[data-form="wordbook"]\').elements.book.options.length'),7);
+    assert.equal(await evalJS('document.querySelector(\'form[data-form="wordbook"]\').elements.book.options[0].value'),'core');
     await key('Escape');
     await waitFor(()=>evalJS('!document.querySelector(".sheet")'),'Esc 关闭词本弹层');
 

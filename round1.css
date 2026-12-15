@@ -94,3 +94,13 @@ button.task-card { width: 100%; }
 .forecast-bar { width: 100%; max-width: 26px; height: 54px; display: flex; align-items: flex-end; background: var(--fill); border-radius: 7px; overflow: hidden; }
 .forecast-bar i { display: block; width: 100%; background: var(--ink); border-radius: 7px 7px 0 0; }
 .forecast-col.today .forecast-bar { box-shadow: 0 0 0 1.5px var(--warm); }
+
+/* P2: 深色模式下的少量固定色覆盖（青绿/砖红/热力格/复习卡副标题） */
+:root[data-theme="dark"] .notice.error { border-color: #8c4a3c; color: #f0b6a6; background: #33201a; }
+:root[data-theme="dark"] .history-ok.ok { color: #93c08a; }
+:root[data-theme="dark"] .history-ok.no { color: #e2907b; }
+:root[data-theme="dark"] .ctx-menu button.danger { color: #f0a292; }
+:root[data-theme="dark"] .heat-cell.l1 { background: #4a3b27; color: #e6d4b6; }
+:root[data-theme="dark"] .heat-cell.l2 { background: #8a6636; color: #fff4e2; }
+:root[data-theme="dark"] .task-card.review .task-sub { color: rgba(23, 20, 15, .62); }
+:root[data-theme="dark"] .task-card.review .task-side::after { color: rgba(23, 20, 15, .55); }

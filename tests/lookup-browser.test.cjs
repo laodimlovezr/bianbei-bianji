@@ -146,8 +146,14 @@ test('自动查词：按缺失字段补全、保留手填、限并发、失败�
       f.elements.namedItem('pw2').value='test123456';f.requestSubmit();return true;})()`);
     await waitFor(()=>evalJS('!!document.querySelector("#composerInput")'),'登录后的首页');
   };
-  const words=()=>evalJS(`JSON.parse(localStorage.getItem('${DB_KEY}')).words.map(w=>({id:w.id,term:w.term,meaning:w.meaning,posCn:w.posCn,
-    phonetic:w.phonetic,audio:w.audio,targetMeaning:w.targetMeaning||'',targetPos:w.targetPos||''}))`);
+  const words=()=>evalJS(`new Promise((resolve,reject)=>{
+    const req=indexedDB.open('bianbei-bianji',1);
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{const db=req.result,tx=db.transaction('kv','readonly'),get=tx.objectStore('kv').get('${DB_KEY}');
+      get.onerror=()=>reject(get.error);
+      get.onsuccess=()=>{db.close();const raw=get.result;
+        resolve(JSON.parse(raw).words.map(w=>({id:w.id,term:w.term,meaning:w.meaning,posCn:w.posCn,phonetic:w.phonetic,audio:w.audio,targetMeaning:w.targetMeaning||'',targetPos:w.targetPos||''})));};};
+  })`);
   const word=async term=>(await words()).find(w=>w.term===term);
   const probe=()=>evalJS(`({calls:window.__lookupProbe.calls.slice(),max:window.__lookupProbe.max,
     pending:Object.fromEntries(Object.entries(window.__lookupProbe.pending).map(([k,v])=>[k,v.length]))})`);
@@ -204,21 +210,22 @@ test('自动查词：按缺失字段补全、保留手填、限并发、失败�
       await evalJS('window.__lookupResetMax();true');
       const before=(await probe()).calls.length;
       await openImport();
-      const lines=['gamma | 手填gamma','delta','epsilon | 手填eps | /ɪ/ | | 名词'].join('\n');
+      const lines=['gammaa | 手填gammaa','deltaa','epsilon | 手填eps | /ɪ/ | | 名词'].join('\n');
       await evalJS(`(()=>{document.querySelector('textarea[name="text"]').value=${JSON.stringify(lines)};
         document.querySelector('form[data-form="words"]').requestSubmit();return true;})()`);
       const batch=await waitFor(async()=>{
-        const ws=await words(),g=ws.find(w=>w.term==='gamma'),d=ws.find(w=>w.term==='delta'),e=ws.find(w=>w.term==='epsilon');
+        const ws=await words(),g=ws.find(w=>w.term==='gammaa'),d=ws.find(w=>w.term==='deltaa'),e=ws.find(w=>w.term==='epsilon');
         return g&&g.audio&&d&&d.meaning&&d.audio&&e&&e.audio?{g,d,e}:null;
       },'批量补齐');
-      assert.equal(batch.g.meaning,'手填gamma');assert.equal(batch.g.phonetic,'/ˈgamma/');assert.equal(batch.g.posCn,'名词');
-      assert.equal(batch.d.meaning,'翻译-delta');assert.equal(batch.d.phonetic,'/ˈdelta/');
+      assert.equal(batch.g.meaning,'手填gammaa');assert.equal(batch.g.phonetic,'/ˈgammaa/');assert.equal(batch.g.posCn,'名词');
+      assert.equal(batch.d.meaning,'翻译-deltaa');assert.equal(batch.d.phonetic,'/ˈdeltaa/');
       assert.equal(batch.e.meaning,'手填eps');assert.equal(batch.e.phonetic,'/ɪ/','手填音标不得覆盖');
-      assert.equal(batch.e.posCn,'名词','手填词性不得覆盖');assert.equal(batch.e.audio,'https://audio.test/epsilon.mp3');
+      assert.equal(batch.e.posCn,'名词','手填词性不得覆盖');
+      assert.equal(batch.e.audio,'https://dict.youdao.com/dictvoice?audio=epsilon&type=2','有释义时直接合成发音地址，无需为音频联网');
       const calls=(await probe()).calls.slice(before);
-      assert.equal(calls.filter(u=>u.includes('gamma')).length,2);
-      assert.equal(calls.filter(u=>u.includes('delta')).length,2);
-      assert.equal(calls.filter(u=>u.includes('epsilon')).length,2);
+      assert.equal(calls.filter(u=>u.includes('gammaa')).length,2);
+      assert.equal(calls.filter(u=>u.includes('deltaa')).length,2);
+      assert.equal(calls.filter(u=>u.includes('epsilon')).length,0,'释义/音标/词性齐全的词不再联网');
       const {max}=await probe();
       assert.ok(max<=3,'同一时刻最多一个词的三接口请求，实际 '+max);
     });

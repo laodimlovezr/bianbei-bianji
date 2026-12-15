@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+- Browser version now stores data in IndexedDB (no longer limited by the 5 MB localStorage quota), queues writes, migrates existing localStorage data once and notifies other tabs through BroadcastChannel; falls back to localStorage when IndexedDB is unavailable.
+- Desktop SQLite recovery copies are throttled to at most one per 5 minutes (still keeping the newest 3, and always archiving before reset) so answering no longer writes two full database copies every time; the database document format is unchanged.
+- Lookup now prefers the bundled offline dictionary (the ~11k-entry wordbook catalog) for Chinese meaning, part of speech and phonetic, and only calls online dictionary sources for words the catalog does not cover (or that still lack core fields); an audio URL is synthesized when a meaning is known, with TTS fallback during playback.
+- Added a virtual "高频核心词" wordbook (top 2000 words by ECDICT frequency merged from the six exam books) as the default picker option.
+- Added word-list export: CSV (UTF-8 BOM, Excel-friendly, including target meaning, level, key flag, lapses and next review) and Anki TSV (word, meaning, phonetic, example, part of speech); the desktop save dialog now selects file filters by extension.
+- Added a free quiz mode (随机自测) built from the current filtered word list: D1 self-grade, D2 spelling or mixed, wrong-answer rotation, and a summary with missed words; quiz state lives only in memory and never touches words, schedule or statistics.
+- Added dark mode, manually toggled in Settings and persisted locally, with dark overrides for notice, history, heatmap and review-card colors.
+- Added a local daily study reminder with configurable time: when due words or pending tasks exist and the app is open, the desktop client shows a native reminder dialog (new `show_reminder` command) and the browser shows an in-page toast, at most once per day.
+- Tests: new P2 unit and headless-browser suites cover word export, offline lookup, the core wordbook, quiz mode with database equality checks, dark mode persistence and the local reminder; Rust tests cover throttled recovery snapshots.
+
 ## 0.4.5
 
 - Added a weak-words (错题本) filter with error counts, a "错词专项" review entry on the home page, and weak-word sorting by error count; weak review uses the existing review mode and stays compatible with v3/v4/v5 backups.
