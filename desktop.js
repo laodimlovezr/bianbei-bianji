@@ -18,6 +18,8 @@
     },
     confirm:message=>invoke('confirm_action',{message}),
     exportFile:(name,body)=>invoke('export_file',{name,body}),
-    lookup:term=>invoke('lookup_word',{term})
+    lookup:term=>invoke('lookup_word',{term}),
+    checkUpdate:()=>invoke('check_update'),
+    downloadUpdate:()=>invoke('download_update')
   };
 })(window);

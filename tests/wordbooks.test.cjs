@@ -44,3 +44,32 @@ test('批次跳过已有词与交叉词本重叠，不覆盖手写字段、重�
   const reopened=new E.Store({getItem:()=>JSON.stringify(store.value),setItem:()=>{}},()=> '2026-12-09');
   assert.equal(reopened.value.words.length,40);assert.deepEqual(reopened.value.studies,JSON.parse(beforeStudy));
 });
+test('批量导入与逐词导入分关一致，已封关或已开始的关卡不接收新词',()=>{
+  const mk=()=>{let raw=null;const storage={getItem:()=>raw,setItem:(key,value)=>{raw=value;}};const store=new E.Store(storage,()=> '2026-12-09');store.register({id:'level-test',phone:'123456',salt:'test',hash:'plain:test',name:'test',created:'2026-12-09'});return store;};
+  const enc=n=>{let s='';do{s=String.fromCharCode(97+n%26)+s;n=Math.floor(n/26);}while(n);return 'word'+s;};
+  const rows=Array.from({length:47},(_,i)=>({term:enc(i),meaning:'释义'+i,posCn:'名词'}));
+  const single=mk(),batch=mk();for(const row of rows)single.addWords([row]);batch.addWords(rows);
+  const levelsOf=store=>Object.fromEntries(E.wordsOf(store.value,'level-test').map(word=>[word.term,word.level]));
+  assert.deepEqual(levelsOf(batch),levelsOf(single));
+  assert.deepEqual([...new Set(Object.values(levelsOf(batch)))].sort((a,b)=>a-b),[1,2,3]);
+  batch.seal(3);batch.addWords([{term:'zebra',meaning:'斑马',posCn:'名词'}]);
+  assert.equal(levelsOf(batch).zebra,4);
+  const started=mk();started.addWords(rows.slice(0,10));started.seal(1);started.startToday();
+  started.addWords([{term:'yak',meaning:'牦牛',posCn:'名词'}]);
+  assert.equal(levelsOf(started).yak,2);
+  const duplicate=mk();duplicate.addWords([{term:'apple',meaning:'苹果',posCn:'名词'},{term:'apple',meaning:'苹果',posCn:'名词'},{term:'banana',meaning:'香蕉',posCn:'名词'}]);
+  assert.equal(E.wordsOf(duplicate.value,'level-test').length,2);
+});
+test('全部开源词本一次导入在合理时间内完成并正确分关',()=>{
+  let raw=null;const storage={getItem:()=>raw,setItem:(key,value)=>{raw=value;}};const store=new E.Store(storage,()=> '2026-12-09');
+  store.register({id:'scale-test',phone:'123456',salt:'test',hash:'plain:test',name:'test',created:'2026-12-09'});
+  const seen=new Set(),all=[];
+  for(const book of catalog.books)for(const index of book.entries){const row=catalog.entries[index];if(seen.has(E.termKey(row.term)))continue;seen.add(E.termKey(row.term));all.push(row);}
+  const started=Date.now();
+  for(let i=0;i<all.length;i+=500)store.addWords(all.slice(i,i+500));
+  const elapsed=Date.now()-started;
+  assert.equal(E.wordsOf(store.value,'scale-test').length,all.length);
+  assert.equal(E.levelsOf(store.value,'scale-test','2026-12-09').length,Math.ceil(all.length/20));
+  assert.ok(elapsed<8000,'全部词本导入耗时过长：'+elapsed+'ms');
+  assert.equal(E.todayPlan(store.value,'scale-test','2026-12-09').tasks[0].status,'ready');
+});

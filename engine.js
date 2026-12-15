@@ -65,6 +65,16 @@
   const emptyDB = () => ({v:VERSION,revision:0,users:[],words:[],logs:[],prefs:{},session:null,events:[],studies:{},parkedStudies:{},introductions:[]});
   const wordsOf = (db, userId) => db.words.filter(w => w.userId === userId);
   const inLevel = (db, userId, level) => wordsOf(db, userId).filter(w => w.level === level).sort((a,b) => a.created.localeCompare(b.created));
+  function groupByLevel(db, userId) {
+    const map = new Map();
+    for (const w of db.words) {
+      if (w.userId !== userId) continue;
+      const list = map.get(w.level);
+      if (list) list.push(w); else map.set(w.level, [w]);
+    }
+    for (const list of map.values()) list.sort((a,b) => a.created.localeCompare(b.created));
+    return map;
+  }
   const completed = phase => !!(phase.doneOn || phase.legacyDone || phase.skipped);
   const anchor = phase => phase.doneOn || phase.anchorOn;
   function syncSchedules(db, userId, today) {
@@ -79,26 +89,31 @@
       previous = s;
     }
   }
-  function levelStarted(db, u, lv) {
+  function levelStarted(db, u, lv, ws) {
     const s = db.prefs[u].schedules[lv];
-    return !!db.studies[u] && db.studies[u].level === lv || !!s && MODES.slice(0,3).some(m => completed(s[m])) || inLevel(db,u,lv).some(w => w.seen || w.stage > 0);
+    return !!db.studies[u] && db.studies[u].level === lv || !!s && MODES.slice(0,3).some(m => completed(s[m])) || (ws || inLevel(db,u,lv)).some(w => w.seen || w.stage > 0);
   }
-  function levelsOf(db, u, today) {
+  function levelsOf(db, u, today, grouped) {
     const p = db.prefs[u];
-    return [...new Set(wordsOf(db,u).map(w=>w.level))].sort((a,b)=>a-b).map(lv => {
-      const ws = inLevel(db,u,lv), s = p.schedules[lv];
+    const byLevel = grouped || groupByLevel(db, u);
+    return [...byLevel.keys()].sort((a,b)=>a-b).map(lv => {
+      const ws = byLevel.get(lv), s = p.schedules[lv];
       const ids = s.d3Ids === null ? ws.filter(w=>w.key).map(w=>w.id) : s.d3Ids;
       return { level:lv, total:ws.length, d1:ws.filter(w=>w.stage>=1).length, d2:ws.filter(w=>w.stage>=2).length,
         d3:ws.filter(w=>ids.includes(w.id) && w.stage>=3).length, keys:ids.length,
-        ready:!!p.sealed[lv] || ws.length>=p.levelSize || levelStarted(db,u,lv),
+        ready:!!p.sealed[lv] || ws.length>=p.levelSize || levelStarted(db,u,lv,ws),
         completed:completed(s.d2) && completed(s.d3), schedule:s,
         due:ws.filter(w=>isDue(w,today)).length };
     });
   }
   function tasksOf(db, u, today) {
     const quota=newQuota(db,u,today);
-    return levelsOf(db,u,today).flatMap(l => {
+    const grouped=groupByLevel(db,u);
+    const introduced=new Set();
+    for (const e of db.introductions) if (e.userId===u) introduced.add(e.wid);
+    return levelsOf(db,u,today,grouped).flatMap(l => {
       const tasks=[];
+      const all=grouped.get(l.level);
       for (let stage=1;stage<=3;stage++) {
         const phase=l.schedule['d'+stage];
         if (phase.skipped) continue;
@@ -107,8 +122,9 @@
           continue;
         }
         if (stage===3 && l.schedule.d3Ids!==null && !l.keys) continue;
-        const ws=stageWords(db,u,l.level,stage), missing=ws.filter(w=>!canAsk(w,'d'+stage));
-        const selected=stage===1?selectD1(db,u,ws,quota.remaining):ws;
+        const ws=stage===1?all.filter(w=>w.stage<1):stage===3?all.filter(w=>l.schedule.d3Ids?.includes(w.id)):all;
+        const missing=ws.filter(w=>!canAsk(w,'d'+stage));
+        const selected=stage===1?selectD1(db,u,ws,quota.remaining,introduced):ws;
         const ready=l.ready && !!phase.availableOn && phase.availableOn<=today;
         const status=!ready?'locked':!ws.length?'blocked':missing.length?'blocked':!selected.length?'limit':'ready';
         const reason=!ready?(!l.ready?'攒词中，可用现有单词封关':phase.availableOn?'于 '+phase.availableOn+' 解锁':stage===1?'上一关 Day 1 完成次日解锁':'本关 Day '+(stage-1)+' 完成次日解锁'):
@@ -154,8 +170,9 @@
     const ws=inLevel(db,u,level);
     return stage===1?ws.filter(w=>w.stage<1):stage===3?ws.filter(w=>db.prefs[u].schedules[level].d3Ids?.includes(w.id)):ws;
   }
-  function selectD1(db,u,ws,remaining) {
-    return ws.filter(w=>!needsIntroduction(db,u,w) || remaining-->0);
+  function selectD1(db,u,ws,remaining,introduced) {
+    const known=introduced || new Set(db.introductions.filter(e=>e.userId===u).map(e=>e.wid));
+    return ws.filter(w=>known.has(w.id) || remaining-->0);
   }
   function todayPlan(db,u,today) {
     const tasks=tasksOf(db,u,today),due=dueWords(db,u,today),validDue=due.filter(w=>canAsk(w,'review')),s=db.studies[u],parked=db.parkedStudies[u];
@@ -480,6 +497,7 @@
   }
   function statsOf(db,u,today) {
     const ws=wordsOf(db,u), events=db.events.filter(e=>e.userId===u), first=events.filter(e=>e.first), legacy=db.logs.filter(l=>l.userId===u);
+    const ls=levelsOf(db,u,today);
     const practicedWord=w=>w.stage>=2 && (!(db.prefs[u].schedules[w.level].d3Ids || []).includes(w.id) || w.stage>=3);
     const practiced=ws.filter(practicedWord).length;
     const dates=new Set([...events.map(e=>e.date),...legacy.filter(l=>l.reviews>0).map(l=>l.date)]);
@@ -487,7 +505,7 @@
     while (dates.has(cursor)) { streak++; cursor=addDays(cursor,-1); }
     return {total:ws.length,practiced,learning:ws.filter(w=>w.seen).length-practiced,fresh:ws.filter(w=>!w.seen).length,
       stable:ws.filter(w=>practicedWord(w) && stable(w,today)).length,due:dueWords(db,u,today).length,unresolved:ws.filter(w=>w.unresolved).length,
-      doneLevels:levelsOf(db,u,today).filter(l=>l.completed).length,levels:levelsOf(db,u,today).length,
+      doneLevels:ls.filter(l=>l.completed).length,levels:ls.length,
       sessions:new Set(events.map(e=>e.sessionId)).size,answers:events.length,first:first.length,firstCorrect:first.filter(e=>e.ok).length,
       retries:events.length-first.length,legacyAnswers:legacy.reduce((n,l)=>n+l.reviews,0),
       todayAnswers:events.filter(e=>e.date===today).length+legacy.filter(l=>l.date===today).reduce((n,l)=>n+l.reviews,0),streak,
@@ -565,14 +583,25 @@
     addWords(rows) {
       return this.transaction((db,today)=>{
         const u=this.requireUser(db), existing=new Set(wordsOf(db,u).map(w=>termKey(w.term))),added=[];
+        const p=db.prefs[u], grouped=groupByLevel(db,u);
+        let lastLevel=0,lastCount=0,lastStarted=false,lastSealed=false;
+        if (grouped.size) {
+          lastLevel=Math.max(...grouped.keys());
+          const ws=grouped.get(lastLevel);
+          lastCount=ws.length;lastStarted=levelStarted(db,u,lastLevel,ws);lastSealed=!!p.sealed[lastLevel];
+        }
+        const nextLevel=()=>{
+          if (!lastLevel) return lastLevel=1;
+          if (lastCount<p.levelSize && !lastSealed && !lastStarted) return lastLevel;
+          lastLevel++;lastCount=0;lastStarted=false;lastSealed=false;return lastLevel;
+        };
         for (const row of rows) {
           const normalized=term(row.term);
           if (existing.has(termKey(normalized))) continue;
-          const w=newWord(u,targetLevel(db,u),{...row,term:normalized},today);
-          readWord(w,VERSION,today);db.words.push(w);existing.add(termKey(normalized));added.push(w.id);
-          syncSchedules(db,u,today);
+          const w=newWord(u,nextLevel(),{...row,term:normalized},today);
+          readWord(w,VERSION,today);db.words.push(w);existing.add(termKey(normalized));added.push(w.id);lastCount++;
         }
-        if (!db.prefs[u].startDate && added.length) db.prefs[u].startDate=today;
+        if (added.length) {syncSchedules(db,u,today);if (!p.startDate) p.startDate=today;}
         return added;
       });
     }

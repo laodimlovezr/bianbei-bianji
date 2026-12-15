@@ -28,3 +28,17 @@ test('桌面备份导入等待持久化，保留旧版词库迁移',async()=>{
   const backup=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/legacy-v3.json'),'utf8'));await store.importBackup(backup,'restore');
   const reopened=new E.Store(await f.api.storage(),()=>user.created);assert.equal(reopened.value.words.length,backup.words.length);assert.equal(reopened.corruptRaw,'');
 });
+test('桌面桥接暴露检查更新与下载更新命令，更新配置字段与 Rust 读取一致',async()=>{
+  const f=bridge();
+  assert.equal(typeof f.api.checkUpdate,'function');assert.equal(typeof f.api.downloadUpdate,'function');
+  await f.api.checkUpdate();await f.api.downloadUpdate();
+  assert.deepEqual(f.calls.map(call=>call.command),['check_update','download_update']);
+  const config=JSON.parse(fs.readFileSync(path.join(__dirname,'../update-config.json'),'utf8'));
+  assert.ok(Array.isArray(config.endpoints));assert.equal(typeof config.public_key,'string');
+  assert.equal('publicKey' in config,false);
+});
+test('package、Cargo、Tauri、前端与 lock 文件版本号一致',()=>{
+  const version=require('../scripts/check-version.cjs');
+  assert.equal(version,require('../package.json').version);
+  assert.match(version,/^\d+\.\d+\.\d+$/);
+});

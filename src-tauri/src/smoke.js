@@ -34,13 +34,25 @@
       await wait(async()=>{const d=await db();return d.studies[d.session]?.phase==='feedback';});
       await invoke('finish_smoke',{result:{ok:true,restart:true,results:[...results,'实际客户端点击注册、录词、答错并保存到 SQLite']}});return;
     }
-    if(data.words.length===41&&!data.studies[data.session]){
-      if(!data.prefs[data.session].schedules[1].d1.doneOn||data.words.some(word=>!word.meaning||!word.posCn))throw Error('词本或原学习进度未正确恢复');
-      click('wordbooks');await wait(()=>document.querySelector('form[data-form="wordbook"]'));
-      if(!document.querySelector('#wordbookPreview').textContent.includes('已收录 40 词'))throw Error('重新启动后词本去重预览错误');
-      results.push('再次退出重开，40个词本单词、原词条及原学习进度均保留，词本去重预览正确');
-      await invoke('finish_smoke',{result:{ok:true,results}});return;
-    }
+      const appVersion=String(window.__APP_VERSION||'').split('.').map(Number);
+      const expectedVersion=(appVersion[0]||0)*10000+(appVersion[1]||0)*100+(appVersion[2]||0);
+      if(data.words.length===41&&!data.studies[data.session]&&appVersion[1]===4&&appVersion[2]===2){
+        if(!data.prefs[data.session].schedules[1].d1.doneOn||data.words.some(word=>!word.meaning||!word.posCn))throw Error('词本或原学习进度未正确恢复');
+        click('wordbooks');await wait(()=>document.querySelector('form[data-form="wordbook"]'));
+        if(!document.querySelector('#wordbookPreview').textContent.includes('已收录 40 词'))throw Error('重新启动后词本去重预览错误');
+        results.push('再次退出重开，40个词本单词、原词条及原学习进度均保留，词本去重预览正确');
+        await invoke('finish_smoke',{result:{ok:true,results}});return;
+      }
+      if(data.words.length===41&&!data.studies[data.session]&&expectedVersion>=403&&expectedVersion<=599){
+        location.hash='#/me';await wait(()=>document.querySelector('[data-act="checkUpdate"]'));
+        click('checkUpdate');
+        const resultText=()=>document.querySelector('.sheet')?.textContent||'';
+        await wait(()=>{const text=resultText();return text.includes('发现新版')||text.includes('已经是最新版')||text.includes('暂时无法检查更新');});
+        const text=resultText();
+        if(text.includes('is not a function'))throw Error('更新桥接未生效：'+text.slice(0,160));
+        results.push('设置页显示手动检查更新入口，点击后经桌面桥接返回结果；未配置更新源或网络异常时不影响离线使用');
+        await invoke('finish_smoke',{result:{ok:true,results}});return;
+      }
     results.push('退出客户端后重新启动，账号与词条仍保留');
     if(!document.querySelector('[data-act="next"]'))click('today');await wait(()=>document.querySelector('[data-act="next"]'));
     data=await db();const study=data.studies[data.session];

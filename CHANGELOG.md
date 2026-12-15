@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.4
+
+- Fixed manual update check in the desktop client: added the missing `checkUpdate` / `downloadUpdate` bridge commands, aligned the update config key with the Rust reader, and completed the signed-manifest download verification build (sha2 dependency, hex digest).
+- Unified the release version across package.json, Cargo.toml, tauri.conf.json, app.js and package-lock.json, enforced by `scripts/check-version.cjs` in `npm run check` and the desktop prepare step.
+- Fixed the desktop smoke test to receive the app version from Rust and verify the real update-check round trip.
+- Batched level grouping, target-level selection and schedule sync during word imports; importing all six bundled wordbooks (11,306 words) now takes about one second instead of minutes, with identical level assignment.
+- D3 dictation now waits for asynchronously loaded speech voices, prefers English voices, ignores canceled utterances, and offers a Chinese-meaning fallback hint when pronunciation is unavailable.
+
 ## 0.4.3
 
 - Restored the original border collie badge, curious/happy/sleeping illustrations, favicon and touch icons from the user-supplied source archive.

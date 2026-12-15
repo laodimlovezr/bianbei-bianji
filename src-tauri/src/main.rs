@@ -3,8 +3,280 @@ mod dictionary;
 mod storage;
 use dictionary::Dictionary;
 use storage::Database;
+use ring::signature::{UnparsedPublicKey, ED25519};
+use semver::Version;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{sync::Mutex, time::Duration};
 use tauri::{Manager, State};
+
+const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+const UPDATE_TIMEOUT_SECS: u64 = 6;
+const MAX_UPDATE_MANIFEST_BYTES: usize = 128 * 1024;
+const MAX_INSTALLER_BYTES: u64 = 100 * 1024 * 1024;
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+struct UpdateEndpoint {
+    url: String,
+    #[serde(default)]
+    name: String,
+}
+#[derive(Debug, Deserialize, Serialize, Clone)]
+struct UpdateConfig {
+    endpoints: Vec<UpdateEndpoint>,
+    #[serde(default, alias = "publicKey")]
+    public_key: String,
+}
+#[derive(Debug, Deserialize, Serialize, Clone)]
+struct UpdateManifest {
+    version: String,
+    notes: String,
+    published_at: String,
+    installer_url: String,
+    sha256: String,
+    size_bytes: u64,
+    signature: String,
+}
+#[derive(Debug, Serialize)]
+struct UpdateResult {
+    status: String,
+    current_version: String,
+    version: Option<String>,
+    notes: Option<String>,
+    published_at: Option<String>,
+    size_bytes: Option<u64>,
+    source: Option<String>,
+    error: Option<String>,
+}
+#[derive(Default)]
+struct UpdateState(Mutex<Option<(UpdateManifest, String)>>);
 struct Smoke(std::option::Option<std::path::PathBuf>);
+
+fn decode_hex(raw: &str) -> Result<Vec<u8>, String> {
+    if raw.len() % 2 != 0 || !raw.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err("签名格式无效".into());
+    }
+    (0..raw.len())
+        .step_by(2)
+        .map(|index| u8::from_str_radix(&raw[index..index + 2], 16).map_err(|_| "签名格式无效".into()))
+        .collect()
+}
+fn signed_payload(manifest: &UpdateManifest) -> Vec<u8> {
+    format!(
+        "{}\n{}\n{}\n{}\n{}\n{}",
+        manifest.version,
+        manifest.published_at,
+        manifest.sha256.to_lowercase(),
+        manifest.size_bytes,
+        manifest.installer_url,
+        manifest.notes
+    )
+    .into_bytes()
+}
+fn verify_manifest(manifest: &UpdateManifest, public_key: &str) -> Result<(), String> {
+    let key = decode_hex(public_key)?;
+    let signature = decode_hex(&manifest.signature)?;
+    if key.len() != 32 || signature.len() != 64 {
+        return Err("更新签名格式无效".into());
+    }
+    UnparsedPublicKey::new(&ED25519, key)
+        .verify(&signed_payload(manifest), &signature)
+        .map_err(|_| "更新签名校验失败".to_string())
+}
+fn validate_manifest(manifest: &UpdateManifest, public_key: &str) -> Result<(), String> {
+    Version::parse(manifest.version.trim()).map_err(|_| "更新版本号无效".to_string())?;
+    if manifest.published_at.len() > 64
+        || manifest.notes.len() > 12_000
+        || manifest.installer_url.len() > 2_048
+        || manifest.sha256.len() != 64
+        || !manifest.sha256.chars().all(|character| character.is_ascii_hexdigit())
+    {
+        return Err("更新信息格式无效".into());
+    }
+    if manifest.size_bytes == 0 || manifest.size_bytes > MAX_INSTALLER_BYTES {
+        return Err("更新文件大小无效".into());
+    }
+    let url = reqwest::Url::parse(&manifest.installer_url).map_err(|_| "更新地址无效".to_string())?;
+    if url.scheme() != "https"
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err("更新必须使用公开 HTTPS 地址".into());
+    }
+    verify_manifest(manifest, public_key)
+}
+async fn fetch_update_manifest(
+    endpoint: &UpdateEndpoint,
+    public_key: &str,
+) -> Result<UpdateManifest, String> {
+    let url = reqwest::Url::parse(&endpoint.url).map_err(|_| "更新源地址格式无效".to_string())?;
+    if url.scheme() != "https" || url.host_str().is_none() || !url.username().is_empty() || url.password().is_some() {
+        return Err("更新源必须使用 HTTPS".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(UPDATE_TIMEOUT_SECS))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| "更新网络客户端初始化失败".to_string())?;
+    let response = client
+        .get(url)
+        .header(reqwest::header::ACCEPT, "application/json")
+        .send()
+        .await
+        .map_err(|_| "网络连接超时或不可用".to_string())?;
+    if !response.status().is_success() {
+        return Err(format!("服务器返回 HTTP {}", response.status()));
+    }
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|_| "更新信息读取失败".to_string())?;
+    if bytes.len() > MAX_UPDATE_MANIFEST_BYTES {
+        return Err("更新信息过大".into());
+    }
+    let manifest: UpdateManifest =
+        serde_json::from_slice(&bytes).map_err(|_| "更新信息格式无效".to_string())?;
+    validate_manifest(&manifest, public_key)?;
+    Ok(manifest)
+}
+fn update_result(
+    status: &str,
+    manifest: Option<&UpdateManifest>,
+    source: Option<String>,
+    error: Option<String>,
+) -> UpdateResult {
+    UpdateResult {
+        status: status.into(),
+        current_version: APP_VERSION.into(),
+        version: manifest.map(|value| value.version.clone()),
+        notes: manifest.map(|value| value.notes.clone()),
+        published_at: manifest.map(|value| value.published_at.clone()),
+        size_bytes: manifest.map(|value| value.size_bytes),
+        source,
+        error,
+    }
+}
+
+#[tauri::command]
+async fn check_update(state: State<'_, UpdateState>) -> Result<UpdateResult, String> {
+    let config: UpdateConfig = serde_json::from_str(include_str!("../../update-config.json"))
+        .map_err(|_| "更新配置格式无效".to_string())?;
+    if config.endpoints.len() > 3 {
+        *state.0.lock().map_err(|_| "更新状态暂不可用".to_string())? = None;
+        return Ok(update_result("error", None, None, Some("更新源配置无效".into())));
+    }
+    if config.endpoints.is_empty() || config.public_key.is_empty() {
+        *state.0.lock().map_err(|_| "更新状态暂不可用".to_string())? = None;
+        return Ok(update_result(
+            "unconfigured",
+            None,
+            None,
+            Some("更新服务尚未配置。当前版本可继续离线使用；配置发布地址后即可检查。".into()),
+        ));
+    }
+    if decode_hex(&config.public_key).map_or(true, |key| key.len() != 32) {
+        *state.0.lock().map_err(|_| "更新状态暂不可用".to_string())? = None;
+        return Ok(update_result("error", None, None, Some("更新公钥配置无效".into())));
+    }
+    let mut errors = Vec::new();
+    for endpoint in config.endpoints {
+        match fetch_update_manifest(&endpoint, &config.public_key).await {
+            Ok(manifest) => {
+                let version = Version::parse(manifest.version.trim()).map_err(|_| "更新版本号无效".to_string())?;
+                let current = Version::parse(APP_VERSION).map_err(|_| "当前版本号无效".to_string())?;
+                let source = if endpoint.name.is_empty() { endpoint.url } else { endpoint.name };
+                let available = version > current;
+                *state.0.lock().map_err(|_| "更新状态暂不可用".to_string())? = if available {
+                    Some((manifest.clone(), source.clone()))
+                } else {
+                    None
+                };
+                return Ok(update_result(
+                    if available { "available" } else { "current" },
+                    Some(&manifest),
+                    Some(source),
+                    None,
+                ));
+            }
+            Err(error) => errors.push(error),
+        }
+    }
+    *state.0.lock().map_err(|_| "更新状态暂不可用".to_string())? = None;
+    Ok(update_result(
+        "error",
+        None,
+        None,
+        Some(format!(
+            "暂时无法检查更新（已尝试 {} 个地址）：{}。学习数据和离线学习不受影响。",
+            errors.len(),
+            errors.join("；")
+        )),
+    ))
+}
+
+#[tauri::command]
+async fn download_update(state: State<'_, UpdateState>) -> Result<String, String> {
+    let (manifest, _source) = state
+        .0
+        .lock()
+        .map_err(|_| "更新状态暂不可用".to_string())?
+        .clone()
+        .ok_or("请先成功检查到新版，再下载")?;
+    let config: UpdateConfig = serde_json::from_str(include_str!("../../update-config.json"))
+        .map_err(|_| "更新配置格式无效".to_string())?;
+    validate_manifest(&manifest, &config.public_key)?;
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(180))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| "下载网络客户端初始化失败".to_string())?;
+    let response = client
+        .get(&manifest.installer_url)
+        .send()
+        .await
+        .map_err(|_| "下载安装包失败；可重试或稍后换网络".to_string())?;
+    if !response.status().is_success() {
+        return Err(format!("安装包服务器返回 HTTP {}", response.status()));
+    }
+    if response.content_length().is_some_and(|length| length > MAX_INSTALLER_BYTES) {
+        return Err("更新文件超过允许大小".into());
+    }
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|_| "下载安装包中断；本机原有文件不受影响".to_string())?;
+    if bytes.len() as u64 != manifest.size_bytes {
+        return Err("安装包大小不符，已取消保存".into());
+    }
+    let digest: String = Sha256::digest(&bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    if digest != manifest.sha256.to_lowercase() {
+        return Err("安装包完整性校验失败，已取消保存".into());
+    }
+    let filename = format!("边贝边记_{}_x64-setup.exe", manifest.version);
+    let dialog_name = filename.clone();
+    let output = tauri::async_runtime::spawn_blocking(move || {
+        rfd::FileDialog::new()
+            .set_title("保存边贝边记更新安装包")
+            .set_file_name(dialog_name)
+            .add_filter("Windows 安装程序", &["exe"])
+            .save_file()
+    })
+    .await
+    .map_err(|_| "安装包保存窗口无法打开".to_string())?
+    .ok_or("已取消保存")?;
+    let path = output.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        std::fs::write(path, &bytes).map_err(|_| "安装包保存失败，请选择有写入权限的目录".to_string())
+    })
+    .await
+    .map_err(|_| "安装包保存失败".to_string())??;
+    Ok(output.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 fn finish_smoke(
     app: tauri::AppHandle,
@@ -93,15 +365,16 @@ async fn export_file(name: String, body: String) -> Result<bool, String> {
 fn data_directory(app: tauri::AppHandle) -> Result<String, String> {
     app.path()
         .app_data_dir()
-        .map(|p| p.to_string_lossy().into_owned())
+        .map(|path| path.to_string_lossy().into_owned())
         .map_err(|e| e.to_string())
 }
+
 fn main() {
     let args = std::env::args().collect::<Vec<_>>();
     let smoke_dir = args
         .iter()
-        .position(|a| a == "--smoke-test")
-        .and_then(|i| args.get(i + 1))
+        .position(|arg| arg == "--smoke-test")
+        .and_then(|index| args.get(index + 1))
         .map(std::path::PathBuf::from);
     let mut context = tauri::generate_context!();
     if let Some(dir) = &smoke_dir {
@@ -110,11 +383,13 @@ fn main() {
         window.data_directory = Some(dir.join("webview"));
     }
     tauri::Builder::default()
-        .manage(Smoke(smoke_dir.as_ref().map(|p| p.join("result.json"))))
+        .manage(Smoke(smoke_dir.as_ref().map(|dir| dir.join("result.json"))))
+        .manage(UpdateState::default())
         .on_page_load(|window, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Finished
                 && window.state::<Smoke>().0.is_some()
             {
+                let _ = window.eval(format!("window.__APP_VERSION={:?};", APP_VERSION));
                 let _ = window.eval(include_str!("smoke.js"));
             }
         })
@@ -145,8 +420,67 @@ fn main() {
             confirm_action,
             export_file,
             data_directory,
+            check_update,
+            download_update,
             finish_smoke
         ])
         .run(context)
         .expect("无法启动边贝边记客户端");
+}
+
+#[cfg(test)]
+mod update_tests {
+    use super::*;
+    use ring::signature::{Ed25519KeyPair, KeyPair};
+
+    fn test_manifest() -> UpdateManifest {
+        UpdateManifest {
+            version: "0.4.5".into(),
+            notes: "国内下载源与断网兼容".into(),
+            published_at: "2026-12-09T00:00:00Z".into(),
+            installer_url: "https://downloads.example.cn/app.exe".into(),
+            sha256: "a".repeat(64),
+            size_bytes: 1024,
+            signature: String::new(),
+        }
+    }
+    #[test]
+    fn manifest_signature_and_https_url_are_verified() {
+        let key_pair = Ed25519KeyPair::from_seed_unchecked(&[7u8; 32]).unwrap();
+        let mut manifest = test_manifest();
+        manifest.signature = key_pair.sign(&signed_payload(&manifest)).as_ref().iter().map(|byte|format!("{byte:02x}")).collect();
+        let public_key: String = key_pair.public_key().as_ref().iter().map(|byte|format!("{byte:02x}")).collect();
+        assert!(validate_manifest(&manifest, &public_key).is_ok());
+        manifest.notes.push('!');
+        assert_eq!(validate_manifest(&manifest, &public_key).unwrap_err(), "更新签名校验失败");
+        manifest.installer_url = "http://downloads.example.cn/app.exe".into();
+        assert_eq!(validate_manifest(&manifest, &public_key).unwrap_err(), "更新必须使用公开 HTTPS 地址");
+    }
+    #[test]
+    fn invalid_sizes_signatures_and_versions_fail_closed() {
+        let mut manifest = test_manifest();
+        manifest.version = "not-a-version".into();
+        assert_eq!(validate_manifest(&manifest, &"00".repeat(32)).unwrap_err(), "更新版本号无效");
+        manifest.version = "0.4.5".into();
+        manifest.size_bytes = 0;
+        assert_eq!(validate_manifest(&manifest, &"00".repeat(32)).unwrap_err(), "更新文件大小无效");
+        manifest.size_bytes = 1024;
+        assert!(verify_manifest(&manifest, &"00".repeat(32)).is_err());
+        assert!(decode_hex("xyz").is_err());
+    }
+    #[tokio::test]
+    async fn missing_service_config_is_nonfatal() {
+        let result = update_result("unconfigured", None, None, Some("服务未配置".into()));
+        assert_eq!(result.status, "unconfigured");
+        assert_eq!(result.current_version, APP_VERSION);
+    }
+    #[test]
+    fn update_config_reads_snake_case_and_camel_case_public_key() {
+        let snake: UpdateConfig =
+            serde_json::from_str(r#"{"endpoints":[],"public_key":"ab"}"#).unwrap();
+        let camel: UpdateConfig =
+            serde_json::from_str(r#"{"endpoints":[],"publicKey":"ab"}"#).unwrap();
+        assert_eq!(snake.public_key, "ab");
+        assert_eq!(camel.public_key, "ab");
+    }
 }

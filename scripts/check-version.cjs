@@ -1,0 +1,15 @@
+'use strict';
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const read=file=>fs.readFileSync(path.join(root,file),'utf8');
+const pkg=JSON.parse(read('package.json')).version;
+const cargo=(read('src-tauri/Cargo.toml').match(/^version\s*=\s*"([^"]+)"/m)||[])[1];
+const tauri=JSON.parse(read('src-tauri/tauri.conf.json')).version;
+const app=(read('app.js').match(/const VERSION\s*=\s*'([^']+)'/)||[])[1];
+const lock=JSON.parse(read('package-lock.json'));
+const lockVersions=[lock.version,lock.packages?.['']?.version];
+const versions={'package.json':pkg,'src-tauri/Cargo.toml':cargo,'src-tauri/tauri.conf.json':tauri,'app.js':app,'package-lock.json':lockVersions.join(' / ')};
+if(!pkg||new Set([pkg,cargo,tauri,app,...lockVersions]).size!==1)throw new Error('版本号不一致：'+JSON.stringify(versions));
+module.exports=pkg;
+if(require.main===module)console.log('版本号一致：'+pkg);
