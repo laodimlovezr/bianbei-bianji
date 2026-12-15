@@ -1,7 +1,7 @@
 /* 边贝边记 · 本地版。业务状态与校验统一由 engine.js 提供。 */
 (async function () {
   'use strict';
-  const VERSION = '0.5.0';
+  const VERSION = '0.5.1';
   const E = window.Wordisle;
   const $ = selector => document.querySelector(selector);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -131,23 +131,28 @@
     return catalogPromise;
   }
   async function refreshBackupStatus(){
-    if(!desktop?.autoBackupStatus)return null;
-    try{state.backupStatus=await desktop.autoBackupStatus();}catch(_){}
-    return state.backupStatus;
+    const account=user()?.id;
+    if(!desktop?.autoBackupStatus||!account)return null;
+    const status=await desktop.autoBackupStatus(account);
+    if(user()?.id!==account)return null;
+    state.backupStatus=status;
+    return status;
   }
-  let autoBackupTried='';
+  const pendingBackups=new Set();
   async function maybeAutoBackup(){
     if(!desktop?.autoBackupStatus||!user())return;
-    const today=store.today();
-    if(autoBackupTried===today)return;
-    autoBackupTried=today;
+    const today=store.today(),account=user().id;
+    if(pendingBackups.has(account))return;
+    pendingBackups.add(account);
     try{
       const st=await refreshBackupStatus();
-      if(!st?.enabled||st.last_on===today)return;
-      await desktop.runAutoBackup(JSON.stringify(store.exportBackup()),today);
+      if(!st?.enabled||st.last_on===today||user()?.id!==account)return;
+      await desktop.runAutoBackup(E.serializeBackup(store.exportBackup()),today,account);
+      if(user()?.id!==account)return;
       await refreshBackupStatus();
-      toast('已完成今日自动备份');
-    }catch(error){toast('自动备份未完成：'+(error.message||String(error)));}
+      if(user()?.id===account)toast('已完成今日自动备份');
+    }catch(error){if(user()?.id===account)toast('自动备份未完成：'+(error.message||String(error)));}
+    finally{pendingBackups.delete(account);}
   }
   function setBusy(busy) { state.busy=busy; const submit=$('.auth-form button[type="submit"]'); if(submit)submit.disabled=busy; }
   function failure(error) { state.error=error.message || String(error); render(); toast(state.error); }
@@ -452,8 +457,8 @@
     else if(m.type==='autoBackup') {
       const st=state.backupStatus||{enabled:false,directory:'',last_on:'',keep:7};
       body='<h3>自动备份</h3>'+(st.enabled
-        ?'<div class="notice"><b>已开启</b><p>备份文件夹：</p><pre class="tiny" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(st.directory)+'</pre><p>上次自动备份：'+esc(st.last_on||'尚未备份')+'</p><p>每天首次打开客户端时导出一次 JSON 备份，保留最近 '+(st.keep||7)+' 份自动备份。</p></div>'
-        :'<p class="small muted">尚未开启。选择文件夹后，每天首次打开客户端时自动导出 JSON 备份，并只保留最近 7 份自动备份文件；不会上传或同步到网络。</p>')+
+        ?'<div class="notice"><b>已开启</b><p>备份文件夹：</p><pre class="tiny" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(st.directory)+'</pre><p>当前账号上次自动备份：'+esc(st.last_on||'尚未备份')+'</p><p>各账号每天首次使用时分别导出 JSON，各保留最近 '+(st.keep||7)+' 份自动备份。</p></div>'
+        :'<p class="small muted">尚未开启。选择文件夹后，各账号每天首次使用时分别导出 JSON，各保留最近 7 份自动备份文件，不会上传或同步到网络。</p>')+
         button(st.enabled?'更换备份文件夹':'选择备份文件夹','pickBackupDir','primary block')+
         (st.enabled?button('立即备份一次','backupNow','ghost block'):'')+
         (st.enabled?button('关闭自动备份','disableBackup','ghost block'):'')+
@@ -695,9 +700,9 @@
     return speakTTS(w.term);
   }
   async function exportData() {
-    const payload=store.exportBackup();
-    if(desktop){const saved=await desktop.exportFile('边贝边记备份-'+store.today()+'.json',JSON.stringify(payload,null,2));toast(saved?'备份已保存':'已取消保存');return;}
-    const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+    const payload=E.serializeBackup(store.exportBackup());
+    if(desktop){const saved=await desktop.exportFile('边贝边记备份-'+store.today()+'.json',payload);toast(saved?'备份已保存':'已取消保存');return;}
+    const blob=new Blob([payload],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download='边贝边记备份-'+store.today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);toast('已请求下载备份，请在浏览器下载列表确认文件');
   }
   async function exportWordList(kind) {
@@ -746,8 +751,8 @@
         case 'detail':state.modal={type:'detail',id:el.dataset.id};render();break;
         case 'password':state.modal={type:'password'};render();break;
         case 'autoBackup':await refreshBackupStatus();state.modal={type:'autoBackup'};render();break;
-        case 'pickBackupDir':{if(!desktop)break;const st=await desktop.chooseBackupDirectory();if(st){state.backupStatus=st;state.modal={type:'autoBackup'};render();toast('已设置自动备份文件夹');}else toast('已取消选择');break;}
-        case 'backupNow':{if(!desktop)break;const result=await desktop.runAutoBackup(JSON.stringify(store.exportBackup()),store.today());await refreshBackupStatus();state.modal={type:'autoBackup'};render();toast('已备份到 '+result.path);break;}
+        case 'pickBackupDir':{if(!desktop)break;const st=await desktop.chooseBackupDirectory(user().id);if(st){state.backupStatus=st;state.modal={type:'autoBackup'};render();toast('已设置自动备份文件夹');await maybeAutoBackup();render();}else toast('已取消选择');break;}
+        case 'backupNow':{if(!desktop)break;const result=await desktop.runAutoBackup(E.serializeBackup(store.exportBackup()),store.today(),user().id);await refreshBackupStatus();state.modal={type:'autoBackup'};render();toast('已备份到 '+result.path);break;}
         case 'disableBackup':{if(!desktop)break;await desktop.disableAutoBackup();await refreshBackupStatus();state.modal={type:'autoBackup'};render();toast('已关闭自动备份');break;}
         case 'edit':state.modal={type:'edit',id:el.dataset.id};render();break;
         case 'close':case 'mask':state.modal=null;render();break;
@@ -808,7 +813,7 @@
           applyTheme();render();toast(state.theme==='dark'?'已切换到深色模式':'已切换到浅色模式');break;
         }
         case 'reminder':state.modal={type:'reminder'};render();break;
-        case 'logout':await store.logout();state.level=0;state.quiz=null;state.auth='login';go('#/home');break;
+        case 'logout':await store.logout();state.level=0;state.quiz=null;state.backupStatus=null;state.auth='login';go('#/home');break;
         case 'clear':if(await askConfirm('清空当前账号的全部词条、日程和练习统计？请先导出备份。')){await store.clear();state.level=0;state.quiz=null;go('#/home');}break;
       }
     });
@@ -865,7 +870,7 @@
         state.modal=null;render();toast('密码已更新，下次请用新密码登录');
       }
       else if(kind==='backup'){
-        const file=fd.get('file');if(!file?.size)throw new Error('请选择 JSON 备份');if(file.size>25000000)throw new Error('备份超过25MB');
+        const file=fd.get('file');if(!file?.size)throw new Error('请选择 JSON 备份');E.checkBackupSize(file.size);
         const raw=await file.text(),data=E.parseBackup(raw,store.today()),mode=String(fd.get('mode'));
         if(mode==='restore'&&!await askConfirm('将用备份的 '+data.words.length+' 个词、日程、设置和统计覆盖当前账号。'+(data.user.phone!==user().phone?'来源为另一手机号，请确认这是你要恢复的词库。':'')+'确认覆盖？'))return;
         const result=await store.importBackup(raw,mode);state.modal=null;state.level=0;state.query='';state.quiz=null;render();toast(result.restored?'已恢复全部备份状态；本地登录密码不变':'已合并新增 '+result.added+' 词；当前日程和统计保持不变');
@@ -976,7 +981,6 @@
   window.addEventListener('focus',refreshDay);
   setInterval(refreshDay,30000);
   render();
-  refreshBackupStatus().then(()=>{if((location.hash||'').replace(/^#\/?/,'').split('/')[0]==='me')render();});
-  maybeAutoBackup();
+  maybeAutoBackup().then(()=>{if((location.hash||'').replace(/^#\/?/,'').split('/')[0]==='me'&&!state.modal)render();});
   checkReminder();
 })();

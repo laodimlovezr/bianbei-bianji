@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1
+
+- Clear empty level schedules after settlement and reserve empty levels that still have an active batch. Recover stale D1 progress when deleted answers identify a reused level.
+- Defer D3 exemption until the active batch settles, including restored batches with the last key word removed.
+- Enforce the 20,000-word cap per account at write and reload time. Keep the desktop SQLite document limit at 64 MiB.
+- Apply the same 64 MiB UTF-8 limit to JSON export and import. Write compact JSON for both manual and automatic backups.
+- Track backup dates and rotate snapshots per account. Keep legacy date-only snapshots untouched.
+
 ## 0.5.0
 
 - Browser version now stores data in IndexedDB (no longer limited by the 5 MB localStorage quota), queues writes, migrates existing localStorage data once and notifies other tabs through BroadcastChannel; falls back to localStorage when IndexedDB is unavailable.

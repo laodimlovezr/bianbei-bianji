@@ -22,9 +22,9 @@
     lookup:term=>invoke('lookup_word',{term}),
     checkUpdate:()=>invoke('check_update'),
     downloadUpdate:()=>invoke('download_update'),
-    autoBackupStatus:()=>invoke('auto_backup_status'),
-    chooseBackupDirectory:()=>invoke('choose_backup_directory'),
-    runAutoBackup:(body,today)=>invoke('run_auto_backup',{body,today}),
+    autoBackupStatus:account=>invoke('auto_backup_status',{account}),
+    chooseBackupDirectory:account=>invoke('choose_backup_directory',{account}),
+    runAutoBackup:(body,today,account)=>invoke('run_auto_backup',{body,today,account}),
     disableAutoBackup:()=>invoke('disable_auto_backup')
   };
 })(window);

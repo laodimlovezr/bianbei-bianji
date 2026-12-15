@@ -45,7 +45,21 @@ test('package、Cargo、Tauri、前端与 lock 文件版本号一致',()=>{
 test('桌面桥接暴露自动备份状态、目录选择、执行与关闭命令',async()=>{
   const f=bridge();
   for(const name of ['autoBackupStatus','chooseBackupDirectory','runAutoBackup','disableAutoBackup'])assert.equal(typeof f.api[name],'function',name);
-  await f.api.autoBackupStatus();await f.api.chooseBackupDirectory();await f.api.runAutoBackup('{}','2026-12-09');await f.api.disableAutoBackup();
+  await f.api.autoBackupStatus(user.id);await f.api.chooseBackupDirectory(user.id);await f.api.runAutoBackup('{}','2026-12-09',user.id);await f.api.disableAutoBackup();
+  for(const call of f.calls.slice(0,3))assert.equal(call.args.account,user.id);
   assert.deepEqual(f.calls.map(call=>call.command),['auto_backup_status','choose_backup_directory','run_auto_backup','disable_auto_backup']);
   assert.equal(f.calls[2].args.body,'{}');assert.equal(f.calls[2].args.today,'2026-12-09');
+});
+test('JSON 按 UTF-8 字节统一限制，超过旧限制的备份可以还原',()=>{
+  const limit=64*1024*1024;
+  E.checkBackupSize(limit);assert.throws(()=>E.checkBackupSize(limit+1),/64 MiB/);
+  const storage=new Map();
+  const store=new E.Store({getItem:key=>storage.get(key),setItem:(key,body)=>storage.set(key,body)},()=>user.created);
+  store.register(user);store.addWords([{term:'pear',meaning:'梨'}]);
+  const backup=E.serializeBackup(store.exportBackup());
+  const large=' '.repeat(25000001)+backup;
+  store.clear();store.importBackup(large,'restore');assert.equal(store.value.words[0].term,'pear');
+  const oversized='梨'.repeat(Math.ceil(limit/3));
+  assert.throws(()=>E.serializeBackup({value:oversized}),/64 MiB/);
+  assert.throws(()=>E.parseBackup(oversized,user.created),/64 MiB/);
 });

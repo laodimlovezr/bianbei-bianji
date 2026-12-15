@@ -7,6 +7,10 @@
   'use strict';
   const DB_KEY = 'wordisle.db.v3';
   const VERSION = 5;
+  const MAX_WORDS = 20000;
+  const MAX_EVENTS = 200000;
+  const MAX_INTRODUCTIONS = 100000;
+  const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
   const MODES = ['d1', 'd2', 'd3', 'review'];
   const copy = value => JSON.parse(JSON.stringify(value));
   const uid = prefix => prefix + (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -77,9 +81,16 @@
   }
   const completed = phase => !!(phase.doneOn || phase.legacyDone || phase.skipped);
   const anchor = phase => phase.doneOn || phase.anchorOn;
+  function reservedLevel(db,userId) {
+    return Math.max(db.studies[userId]?.level||0,db.parkedStudies[userId]?.level||0);
+  }
   function syncSchedules(db, userId, today) {
     const p = db.prefs[userId];
     const levels = [...new Set(wordsOf(db, userId).map(w => w.level))].sort((a,b) => a-b);
+    const retained = new Set([...levels,db.studies[userId]?.level,db.parkedStudies[userId]?.level]);
+    for (const table of [p.schedules,p.sealed]) {
+      for (const key of Object.keys(table)) if (!retained.has(Number(key))) delete table[key];
+    }
     let previous = null;
     for (const lv of levels) {
       const s = p.schedules[lv] || (p.schedules[lv] = blankSchedule());
@@ -137,7 +148,8 @@
   }
   function targetLevel(db,u) {
     const ls=levelsOf(db,u,'1000-01-01');
-    if (!ls.length) return 1;
+    const reserved=reservedLevel(db,u);
+    if (!ls.length || reserved>ls[ls.length-1].level) return reserved+1;
     const last=ls[ls.length-1];
     return last.total<db.prefs[u].levelSize && !db.prefs[u].sealed[last.level] && !levelStarted(db,u,last.level) ? last.level : last.level+1;
   }
@@ -258,16 +270,18 @@
       if (!phase.availableOn || phase.availableOn>today) fail('正式阶段尚未解锁');
       if (ws.length && (s.mode!=='d1' || ws.every(w=>w.stage>=1))) {
         const ids=new Set(ws.map(w=>w.id));
-        phase.doneOn=s.mode==='d1'?db.events.filter(e=>e.userId===u && e.mode==='d1' && e.first && ids.has(e.wid)).reduce((date,e)=>date>e.date?date:e.date,s.startedOn):today;
+        if (s.mode==='d3' && schedule.d3Ids?.length===0) phase.skipped=true;
+        else phase.doneOn=s.mode==='d1'?db.events.filter(e=>e.userId===u && e.mode==='d1' && e.first && ids.has(e.wid)).reduce((date,e)=>date>e.date?date:e.date,s.startedOn):today;
         if (s.mode==='d2') {
           schedule.d3Ids=ws.filter(w=>w.key).map(w=>w.id);
           if (!schedule.d3Ids.length) schedule.d3.skipped=true;
         }
       }
-      syncSchedules(db,u,today);
     }
     const result={mode:s.mode,level:s.level,first:s.first.length,correct:s.first.filter(r=>r.ok).length,retries:s.attempts-s.first.length,remaining:s.queue.length,stageDone:s.mode!=='review' && completed(db.prefs[u].schedules[s.level][s.mode])};
-    delete db.studies[u];return result;
+    delete db.studies[u];
+    if (s.mode!=='review') syncSchedules(db,u,today);
+    return result;
   }
   function stable(w,today) { return w.stage>=2 && !w.unresolved && w.reviewDays.length>=3 && w.interval>=15 && w.due>today; }
   function grade(w, ok, today, mode, first) {
@@ -341,7 +355,7 @@
     if (p.legacyDone && !p.anchorOn || p.doneOn && p.legacyDone) fail('旧阶段日期标记矛盾');
     return p;
   }
-  function readPrefs(raw,version,words,today) {
+  function readPrefs(raw,version,words,today,events) {
     object(raw,'设置');
     const p=defaultPrefs();
     p.levelSize=number(raw.levelSize===undefined && version===3?20:raw.levelSize,'每关词数',5,200);
@@ -371,12 +385,19 @@
     for (const [k,v] of Object.entries(schedules)) {
       if (!/^[1-9]\d{0,5}$/.test(k) || Number(k)>100000) fail('日程关卡错误');
       object(v,'关卡日程');
-      const s={d1:readPhase(v.d1),d2:readPhase(v.d2),d3:readPhase(v.d3),d3Ids:v.d3Ids===null?null:array(v.d3Ids,'听写词表',20000).map(id)};
+      const s={d1:readPhase(v.d1),d2:readPhase(v.d2),d3:readPhase(v.d3),d3Ids:v.d3Ids===null?null:array(v.d3Ids,'听写词表',MAX_WORDS).map(id)};
       if (s.d1.skipped || s.d2.skipped || completed(s.d2) && !completed(s.d1) || completed(s.d3) && !completed(s.d2)) fail('阶段顺序错误');
       if (s.d1.doneOn && s.d2.doneOn && s.d2.doneOn<addDays(s.d1.doneOn,1) || s.d2.doneOn && s.d3.doneOn && s.d3.doneOn<addDays(s.d2.doneOn,1)) fail('同关正式阶段至少隔一个自然日');
       if (s.d3Ids && (new Set(s.d3Ids).size!==s.d3Ids.length || s.d3Ids.some(wid=>!words.some(w=>w.id===wid && w.level===Number(k))))) fail('听写词表引用错误');
       if (completed(s.d2) && s.d3Ids===null || s.d3.skipped && (!s.d3Ids || s.d3Ids.length)) fail('听写日程错误');
       const ws=words.filter(w=>w.level===Number(k));
+      if (version===5 && s.d1.doneOn && p.sealed[k] && ws.length && ws.every(word=>!word.seen && !word.stage) && !s.d3Ids?.length) {
+        const liveIds=new Set(words.map(word=>word.id)),levelIds=new Set(ws.map(word=>word.id));
+        const deletedBatch=events.some(event=>event.mode==='d1' && event.first && event.date===s.d1.doneOn && !liveIds.has(event.wid));
+        if (deletedBatch && !events.some(event=>levelIds.has(event.wid))) {
+          p.schedules[k]=blankSchedule();delete p.sealed[k];continue;
+        }
+      }
       if (completed(s.d1) && ws.some(w=>w.stage<1) || completed(s.d2) && ws.some(w=>w.stage<2) || completed(s.d3) && !s.d3.skipped && ws.some(w=>s.d3Ids.includes(w.id) && w.stage<3)) fail('正式阶段与单词练习记录矛盾');
       p.schedules[k]=s;
     }
@@ -419,18 +440,27 @@
     if (out.phase==='feedback' && !out.last || ['ask','quota'].includes(out.phase) && !out.queue.length || out.phase==='summary' && (out.queue.length || out.first.length!==out.items.length) || out.phase==='quota' && out.mode!=='d1') fail('队列与阶段矛盾');
     return out;
   }
+  function checkBackupSize(bytes) {
+    if (bytes>MAX_BACKUP_BYTES) fail('JSON 备份超过 64 MiB');
+  }
+  function serializeBackup(backup) {
+    const body=JSON.stringify(backup);
+    checkBackupSize(new TextEncoder().encode(body).byteLength);
+    return body;
+  }
   function parseBackup(input,today) {
     day(today,false);
-    const raw=typeof input==='string'?JSON.parse(text(input,'备份',25000000,false)):copy(input);
+    if (typeof input==='string') checkBackupSize(new TextEncoder().encode(input).byteLength);
+    const raw=typeof input==='string'?JSON.parse(input):copy(input);
     safeKeys(raw); object(raw,'备份');
     if (raw.app!=='wordisle' || ![3,4,5].includes(raw.version)) fail('仅支持 wordisle 版本3、4或5的备份');
     text(raw.exportedAt,'导出时间',64,false); if (!Number.isFinite(Date.parse(raw.exportedAt))) fail('导出时间错误');
     object(raw.user,'备份用户'); const user={phone:text(raw.user.phone,'本地账号',20,false),created:day(raw.user.created,false)};
     if (!validAccount(user.phone)) fail('本地账号必须是6—20位数字');
-    const words=array(raw.words,'词库',20000).map(w=>readWord(w,raw.version,today));
+    const words=array(raw.words,'词库',MAX_WORDS).map(w=>readWord(w,raw.version,today));
     if (new Set(words.map(w=>w.id)).size!==words.length) fail('词条标识重复');
     const logs=readLogs(raw.logs);
-    const events=raw.version>=4?array(raw.events,'答题明细',200000).map(readEvent):[];
+    const events=raw.version>=4?array(raw.events,'答题明细',MAX_EVENTS).map(readEvent):[];
     if (new Set(events.map(e=>e.id)).size!==events.length) fail('答题记录标识重复');
     const sessionEvents=new Map();
     for (const e of events) {
@@ -451,8 +481,12 @@
       const evidence=new Set(events.filter(e=>e.mode==='review' && e.first && e.ok).map(e=>e.wid+':'+e.date));
       for (const word of words) if (word.reviewDays.some(date=>!evidence.has(word.id+':'+date))) fail('稳定掌握日期缺少首轮到期复习记录');
     }
-    const prefs=readPrefs(raw.prefs,raw.version,words,today);
+    const prefs=readPrefs(raw.prefs,raw.version,words,today,events);
     const study=raw.version>=4?readStudy(raw.study,words,raw.version):null;
+    if (study?.mode==='d3' && !study.queue.length && study.items.every(wid=>!words.some(word=>word.id===wid))) {
+      const schedule=prefs.schedules[study.level];
+      if (schedule?.d3Ids?.length===0 && schedule.d3.skipped) schedule.d3.skipped=false;
+    }
     const parkedStudy=raw.version>=5?readStudy(raw.parkedStudy,words,raw.version):null;
     if (parkedStudy && (parkedStudy.mode!=='d1' || !['quota','summary'].includes(parkedStudy.phase) || study?.id===parkedStudy.id)) fail('暂存新词队列错误');
     for (const session of [study,parkedStudy].filter(Boolean)) {
@@ -461,7 +495,7 @@
       if (study.mode!=='review' && (!prefs.schedules[study.level] || completed(prefs.schedules[study.level][study.mode]))) fail('学习队列与正式日程矛盾');
       if (ev.length && (!study.last || study.last.wid!==ev[ev.length-1].wid || study.last.ok!==ev[ev.length-1].ok)) fail('反馈与答题明细不一致');
     }
-    const introductions=raw.version>=5?array(raw.introductions,'新词首次学习',100000).map(e=>{object(e,'新词事件');return {userId:id(e.userId),wid:id(e.wid),date:day(e.date)};}):[];
+    const introductions=raw.version>=5?array(raw.introductions,'新词首次学习',MAX_INTRODUCTIONS).map(e=>{object(e,'新词事件');return {userId:id(e.userId),wid:id(e.wid),date:day(e.date)};}):[];
     if (new Set(introductions.map(e=>e.wid)).size!==introductions.length || introductions.some(e=>owners.size && !owners.has(e.userId))) fail('新词首次学习记录重复或用户错误');
     if (raw.version<5) {
       const known=new Set();
@@ -486,10 +520,10 @@
       db.users.push(user);
     }
     const users=new Set(db.users.map(u=>u.id));
-    array(raw.words,'本地词库',20000); array(raw.logs,'本地历史统计'); object(raw.prefs,'本地设置');
+    array(raw.words,'本地词库',MAX_WORDS*users.size); array(raw.logs,'本地历史统计',100000*users.size); object(raw.prefs,'本地设置');
     if (raw.words.some(w=>!users.has(w.userId)) || raw.logs.some(l=>!users.has(l.userId))) fail('本地数据库含未知用户记录');
-    if (raw.v>=4) {array(raw.events,'本地答题记录',200000);object(raw.studies,'本地学习队列');if (raw.events.some(e=>!users.has(e.userId)) || Object.keys(raw.studies).some(u=>!users.has(u))) fail('本地答题记录用户错误');}
-    if (raw.v>=5 && array(raw.introductions,'本地新词事件',100000).some(e=>!users.has(e.userId))) fail('本地新词事件用户错误');
+    if (raw.v>=4) {array(raw.events,'本地答题记录',MAX_EVENTS*users.size);object(raw.studies,'本地学习队列');if (raw.events.some(e=>!users.has(e.userId)) || Object.keys(raw.studies).some(u=>!users.has(u))) fail('本地答题记录用户错误');}
+    if (raw.v>=5 && array(raw.introductions,'本地新词事件',MAX_INTRODUCTIONS*users.size).some(e=>!users.has(e.userId))) fail('本地新词事件用户错误');
     if (raw.v>=5 && Object.keys(object(raw.parkedStudies,'暂存新词队列')).some(u=>!users.has(u))) fail('暂存队列用户错误');
     for (const u of db.users) {
       const data=parseBackup({app:'wordisle',version:raw.v,exportedAt:new Date().toISOString(),user:u,words:raw.words.filter(w=>w.userId===u.id),
@@ -570,6 +604,9 @@
       if (this.currentRevision()!==expectedRevision) fail('数据已在其他标签页更新，请刷新页面后再操作');
       const draft=copy(this.value);
       const result=change(draft,this.today());
+      for (const [rows,limit,label] of [[draft.words,MAX_WORDS,'词库'],[draft.events,MAX_EVENTS,'答题明细'],[draft.introductions,MAX_INTRODUCTIONS,'首次学习记录']]) {
+        if (rows.length>limit && rows.filter(row=>row.userId===draft.session).length>limit) fail('当前账号的'+label+'超过 '+limit+' 条上限，本次操作未保存');
+      }
       draft.revision=expectedRevision+1;
       const saved=this.persist(draft,expectedRevision);
       const commit=()=>{this.value=draft;this.baseRevision=draft.revision;return result;};
@@ -593,6 +630,7 @@
     register(user) {
       return this.transaction(db=>{
         if (db.users.some(u=>u.phone===user.phone)) fail('这个手机号已注册，请直接登录');
+        if (db.users.length>=1000) fail('本地账号数量已达上限');
         if (!validAccount(user.phone)) fail('本地账号必须是6—20位数字');
         id(user.id); text(user.salt,'密码盐',128,false); text(user.hash,'密码摘要',256,false); day(user.created,false);
         db.users.push(copy(user)); db.prefs[user.id]=defaultPrefs(); db.session=user.id;
@@ -610,6 +648,8 @@
           const ws=grouped.get(lastLevel);
           lastCount=ws.length;lastStarted=levelStarted(db,u,lastLevel,ws);lastSealed=!!p.sealed[lastLevel];
         }
+        const reserved=reservedLevel(db,u);
+        if (reserved>lastLevel) {lastLevel=reserved;lastSealed=true;}
         const nextLevel=()=>{
           if (!lastLevel) return lastLevel=1;
           if (lastCount<p.levelSize && !lastSealed && !lastStarted) return lastLevel;
@@ -650,7 +690,8 @@
         presentStudy(db,u,today);
         for (const l of levelsOf(db,u,today)) {
           if (!completed(l.schedule.d1) && l.d1===l.total && ![db.studies[u],db.parkedStudies[u]].some(s=>s?.mode==='d1' && s.level===l.level)) l.schedule.d1.doneOn=today;
-          if (completed(l.schedule.d2) && l.schedule.d3Ids?.length===0) l.schedule.d3.skipped=true;
+          const activeD3=db.studies[u]?.mode==='d3' && db.studies[u].level===l.level;
+          if (!activeD3 && completed(l.schedule.d2) && !completed(l.schedule.d3) && l.schedule.d3Ids?.length===0) l.schedule.d3.skipped=true;
         }
         syncSchedules(db,u,today);
       });
@@ -774,5 +815,5 @@
     }
     clear() {return this.transaction(db=>{const u=this.requireUser(db);db.words=db.words.filter(w=>w.userId!==u);db.logs=db.logs.filter(l=>l.userId!==u);db.events=db.events.filter(e=>e.userId!==u);db.introductions=db.introductions.filter(e=>e.userId!==u);delete db.studies[u];delete db.parkedStudies[u];db.prefs[u]=defaultPrefs();});}
   }
-  return {DB_KEY,VERSION,Store,dateString,addDays,normalizeTerm,termKey,normPos,judge,learningFields,exampleHint,promptOf,newQuota,todayPlan,wordsOf,inLevel,levelsOf,tasksOf,targetLevel,dueWords,isWeak,weakWords,stable,statsOf,parseBackup,uid};
+  return {DB_KEY,VERSION,Store,dateString,addDays,normalizeTerm,termKey,normPos,judge,learningFields,exampleHint,promptOf,newQuota,todayPlan,wordsOf,inLevel,levelsOf,tasksOf,targetLevel,dueWords,isWeak,weakWords,stable,statsOf,checkBackupSize,serializeBackup,parseBackup,uid};
 });

@@ -23,6 +23,37 @@ function answer(f,ok=true) {const session=s(f),w=ws(f).find(w=>w.id===session.qu
 function drain(f,ok=true) {let limit=1000;while(s(f).phase!=='summary' && limit--){assert.notEqual(s(f).phase,'quota');if(s(f).phase==='feedback')f.store.next();else answer(f,ok);}assert.ok(limit>0);}
 function finish(f) {drain(f);return f.store.finishStudy();}
 function stage(f,level=1,st=1) {if(st===1)f.store.seal(level);f.store.startStage(level,st);return finish(f);}
+test('删空已结算关卡后录入和合并都不继承旧日程，可修复旧版残留',()=>{
+  for(const merge of [false,true]) {
+    const learner=fixture(1);stage(learner);
+    const original=learner.store.exportBackup();learner.store.deleteWord(ws(learner)[0].id);
+    assert.equal(p(learner).schedules[1],undefined);assert.equal(p(learner).sealed[1],undefined);
+    if(merge)learner.store.importBackup(fixture(1).store.exportBackup(),'merge');else learner.store.addWords(rows(1));
+    learner.reload();assert.equal(learner.store.corruptError,'');assert.equal(plan(learner).tasks[0].status,'locked');
+    const legacy=learner.store.exportBackup();legacy.prefs=original.prefs;
+    learner.store.importBackup(legacy,'restore');learner.reload();assert.equal(learner.store.corruptError,'');
+    assert.equal(p(learner).schedules[1].d1.doneOn,'');assert.equal(learner.store.value.events.length,1);
+    stage(learner);
+  }
+});
+test('删空待结算的关卡时保留原队列并避免新词占用原关卡',()=>{
+  const learner=fixture(1);learner.store.seal(1);learner.store.startToday();learner.store.deleteWord(ws(learner)[0].id);
+  assert.equal(E.targetLevel(learner.store.value,u),2);learner.store.addWords(rows(1));learner.reload();
+  assert.equal(ws(learner)[0].level,2);learner.store.finishStudy();learner.reload();
+  assert.equal(learner.store.corruptError,'');assert.equal(p(learner).schedules[1],undefined);
+});
+test('D3 删掉最后一个重点词，题目和反馈均能重开、恢复并结算一次',()=>{
+  for(const feedback of [false,true]) {
+    const learner=fixture(2,'2026-12-28'),keyId=ws(learner)[0].id;
+    learner.store.editWord(keyId,{key:true});stage(learner);learner.date('2026-12-29');stage(learner,1,2);
+    learner.date('2026-12-30');learner.store.startStage(1,3);if(feedback)answer(learner,false);
+    learner.store.deleteWord(keyId);learner.reload();assert.equal(learner.store.corruptError,'');
+    const legacy=learner.store.exportBackup();legacy.prefs.schedules[1].d3.skipped=true;
+    learner.store.importBackup(legacy,'restore');assert.equal(finish(learner).first,Number(feedback));
+    assert.equal(p(learner).schedules[1].d3.skipped,true);assert.throws(()=>learner.store.finishStudy());
+    learner.reload();assert.equal(learner.store.corruptError,'');assert.equal(learner.store.value.events.length,4+Number(feedback));
+  }
+});
 function legacyDue(f,count=1,patch={}) {
   const b={app:'wordisle',version:3,exportedAt:new Date().toISOString(),user:{phone:'19900000001',created:'2026-01-01'},
     words:rows(count).map((r,i)=>({id:'legacy'+i,userId:'legacy',level:1,...r,stage:2,seen:true,reps:0,interval:0,due:'2026-01-01',last:'2026-01-01',lastQ:1,errAt:'2026-01-01',...patch})),logs:[],prefs:{levelSize:20,sealed:{1:true},startDate:'2026-01-01'}};

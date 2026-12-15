@@ -7,6 +7,8 @@ Windows 本地英语单词学习客户端，使用 **Rust + Tauri 2 + SQLite**�
 双击 `边贝边记.exe`，或运行安装程序后从开始菜单打开。需要 Windows 10/11 x64 和 Microsoft Edge WebView2 Runtime；安装程序可下载缺失的 WebView2。
 
 - 学习状态保存在 `%APPDATA%\app.bianbei.bianji\learning.sqlite3`，使用 SQLite 事务写入。
+- 每个本地账号最多 20,000 词，桌面端所有账号共享 64 MiB 数据库容量。单账号 JSON 备份按 UTF-8 字节计算，导出和恢复都支持最大 64 MiB，恢复后整库仍须满足容量限制。
+- 启用自动备份后，所有账号共用所选文件夹，每个账号每天首次使用时分别备份，按账号各保留最近 7 份。文件名中的账号标识由本地账号 ID 生成。旧版仅以日期命名的文件会保留，需自行管理。
 - 单次写入成功后才更新界面；写入失败时保留原状态。
 - 保留最近三次数据库副本供故障恢复（最多每 5 分钟归档一份，重置前必定归档）；正常迁移仍建议主动导出 JSON 到其他磁盘。
 - 导出使用 Windows 保存对话框（按扩展名切换 JSON / CSV / TSV 过滤器），删除和覆盖使用原生确认框。
@@ -28,7 +30,7 @@ npm run desktop:release
 
 输出：
 
-- `release/边贝边记.exe` 和 `release/边贝边记_0.5.0_x64-setup.exe`：可直接使用的发布文件。
+- `release/边贝边记.exe` 和 `release/边贝边记_0.5.1_x64-setup.exe`：可直接使用的发布文件。
 
 - `src-tauri/target/release/bianbei-bianji.exe`：主程序，前端资源内嵌。
 - `src-tauri/target/release/bundle/nsis/`：Windows 安装包。

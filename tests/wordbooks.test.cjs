@@ -10,6 +10,21 @@ const E=require('../engine.js');
 const source=fs.readFileSync(path.join(__dirname,'../assets/wordbooks/catalog.js'),'utf8');
 const context={window:{}};vm.runInNewContext(source,context);
 const catalog=JSON.parse(JSON.stringify(context.window.WordbookCatalog));
+test('两账号可各自导入全部词本，单账号越限时原库不变',()=>{
+  let raw=null;
+  const storage={getItem:()=>raw,setItem:(key,body)=>{raw=body;}};
+  const open=()=>new E.Store(storage,()=> '2026-12-15');
+  const store=open();
+  for(const phone of ['101010','202020']){
+    store.register({id:'student'+phone,phone,salt:'test',hash:'plain:test',created:store.today()});
+    store.addWords(catalog.entries);
+  }
+  const reloaded=open();assert.equal(reloaded.corruptError,'');
+  for(const account of reloaded.value.users)assert.equal(E.wordsOf(reloaded.value,account.id).length,catalog.entries.length);
+  const before=raw;
+  assert.throws(()=>reloaded.addWords(catalog.entries.map(word=>({term:'new '+word.term}))),/20000/);
+  assert.equal(raw,before);assert.equal(reloaded.value.words.length,catalog.entries.length*2);
+});
 test('六套词本来源、大小与可学习字段完整，打包资源校验一致',()=>{
   const provenance=require('../assets/wordbooks/provenance.json');
   assert.equal(createHash('sha256').update(source).digest('hex'),provenance.catalogSha256);
