@@ -20,6 +20,10 @@
     exportFile:(name,body)=>invoke('export_file',{name,body}),
     lookup:term=>invoke('lookup_word',{term}),
     checkUpdate:()=>invoke('check_update'),
-    downloadUpdate:()=>invoke('download_update')
+    downloadUpdate:()=>invoke('download_update'),
+    autoBackupStatus:()=>invoke('auto_backup_status'),
+    chooseBackupDirectory:()=>invoke('choose_backup_directory'),
+    runAutoBackup:(body,today)=>invoke('run_auto_backup',{body,today}),
+    disableAutoBackup:()=>invoke('disable_auto_backup')
   };
 })(window);

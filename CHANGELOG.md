@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.5
+
+- Added a weak-words (错题本) filter with error counts, a "错词专项" review entry on the home page, and weak-word sorting by error count; weak review uses the existing review mode and stays compatible with v3/v4/v5 backups.
+- Added word detail view with answer history, first-attempt accuracy, mastery fields and next review status; the feedback screen now shows the next review date.
+- Added sorting options (level/created, error count, due date, alphabetical) to the word list.
+- Added undo for word deletion (restores the exact previous state when no other change occurred since deletion).
+- Added local password change with current-password verification.
+- Added daily automatic backup on the desktop client: pick a folder, export once per day on first launch, keep the newest 7 backups, with manual "backup now" and disable options.
+- Added a 5-week study heatmap and 7-day due forecast to the statistics page.
+- Added keyboard shortcuts in study (Space/Enter reveal, 1/2 self-grade, Enter next, Esc close modal) and auto-focus for spelling inputs.
+- The bundled 1.6 MB wordbook catalog is now loaded on demand when opening the wordbook picker instead of at startup.
+
 ## 0.4.4
 
 - Fixed manual update check in the desktop client: added the missing `checkUpdate` / `downloadUpdate` bridge commands, aligned the update config key with the Rust reader, and completed the signed-manifest download verification build (sha2 dependency, hex digest).

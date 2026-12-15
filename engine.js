@@ -145,6 +145,10 @@
   function dueWords(db,u,today) {
     return wordsOf(db,u).filter(w=>isDue(w,today)).sort((a,b)=>Number(b.unresolved)-Number(a.unresolved) || a.due.localeCompare(b.due) || a.level-b.level || a.id.localeCompare(b.id));
   }
+  const isWeak = w => !!(w.unresolved || w.lapses > 0 || w.errS1 || w.errS2);
+  function weakWords(db,u) {
+    return wordsOf(db,u).filter(isWeak).sort((a,b)=>Number(b.unresolved)-Number(a.unresolved) || b.lapses-a.lapses || (a.due||'9999-12-31').localeCompare(b.due||'9999-12-31') || a.level-b.level || a.id.localeCompare(b.id));
+  }
   function learningFields(w) { return {meaning:(w.targetMeaning||w.meaning||'').trim(),pos:(w.targetPos||w.posCn||'').trim()}; }
   function canAsk(w,mode) { const f=learningFields(w);return !!f.meaning && (mode==='d1' || !!f.pos); }
   function literalPattern(value) { return value.split(/\s+/).map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s+'); }
@@ -226,6 +230,14 @@
     if (!ws.length) fail(due.length?'到期词缺少目标词义或词性，请先在词表补全':'今天没有到期词');
     makeStudy(db,u,today,'review',0,ws.map(w=>w.id));
     return {selected:ws.length,missing:due.length-valid.length};
+  }
+  function beginWeakReview(db,u,today) {
+    parkBlockedNew(db,u);
+    if (db.studies[u]) fail('请先继续或结束已保存的练习');
+    const weak=weakWords(db,u), valid=weak.filter(w=>canAsk(w,'review')), ws=valid.slice(0,db.prefs[u].reviewBatchSize);
+    if (!ws.length) fail(weak.length?'错词缺少目标词义或词性，请先在词表补全':'目前没有错词');
+    makeStudy(db,u,today,'review',0,ws.map(w=>w.id));
+    return {selected:ws.length,missing:weak.length-valid.length};
   }
   function beginToday(db,u,today) {
     if (canResumeParked(db,u,today)) restoreParked(db,u);
@@ -500,16 +512,24 @@
     const ls=levelsOf(db,u,today);
     const practicedWord=w=>w.stage>=2 && (!(db.prefs[u].schedules[w.level].d3Ids || []).includes(w.id) || w.stage>=3);
     const practiced=ws.filter(practicedWord).length;
-    const dates=new Set([...events.map(e=>e.date),...legacy.filter(l=>l.reviews>0).map(l=>l.date)]);
+    const counts=new Map();
+    for (const e of events) counts.set(e.date,(counts.get(e.date)||0)+1);
+    for (const l of legacy) if (l.reviews>0) counts.set(l.date,(counts.get(l.date)||0)+l.reviews);
+    const countOn=date=>counts.get(date)||0;
+    const dates=new Set(counts.keys());
     let cursor=dates.has(today)?today:addDays(today,-1),streak=0;
     while (dates.has(cursor)) { streak++; cursor=addDays(cursor,-1); }
+    const buckets=new Map();
+    for (const w of ws) { if (!w.seen || !w.due) continue; const date=w.due<=today?today:w.due; buckets.set(date,(buckets.get(date)||0)+1); }
     return {total:ws.length,practiced,learning:ws.filter(w=>w.seen).length-practiced,fresh:ws.filter(w=>!w.seen).length,
       stable:ws.filter(w=>practicedWord(w) && stable(w,today)).length,due:dueWords(db,u,today).length,unresolved:ws.filter(w=>w.unresolved).length,
       doneLevels:ls.filter(l=>l.completed).length,levels:ls.length,
       sessions:new Set(events.map(e=>e.sessionId)).size,answers:events.length,first:first.length,firstCorrect:first.filter(e=>e.ok).length,
       retries:events.length-first.length,legacyAnswers:legacy.reduce((n,l)=>n+l.reviews,0),
-      todayAnswers:events.filter(e=>e.date===today).length+legacy.filter(l=>l.date===today).reduce((n,l)=>n+l.reviews,0),streak,
-      days:Array.from({length:7},(_,i)=>{const date=addDays(today,i-6);return {date,count:events.filter(e=>e.date===date).length+legacy.filter(l=>l.date===date).reduce((n,l)=>n+l.reviews,0)};})};
+      todayAnswers:countOn(today),streak,
+      days:Array.from({length:7},(_,i)=>{const date=addDays(today,i-6);return {date,count:countOn(date)};}),
+      activity:Array.from({length:35},(_,i)=>{const date=addDays(today,i-34);return {date,count:countOn(date)};}),
+      forecast:Array.from({length:7},(_,i)=>{const date=addDays(today,i);return {date,count:buckets.get(date)||0};})};
   }
   class Store {
     constructor(storage,dateProvider=()=>dateString()) {
@@ -643,6 +663,24 @@
     seal(level) { return this.transaction(db=>{const u=this.requireUser(db);if (!inLevel(db,u,level).length) fail('空关卡暂不封关');db.prefs[u].sealed[level]=true;}); }
     startStage(level,stage) {return this.transaction((db,today)=>beginStage(db,this.requireUser(db),today,level,stage));}
     startReview() {return this.transaction((db,today)=>beginReview(db,this.requireUser(db),today));}
+    startWeakReview() {return this.transaction((db,today)=>beginWeakReview(db,this.requireUser(db),today));}
+    undoDelete(snapshot,expectedRevision) {
+      return this.transaction(db=>{
+        if (!snapshot || typeof snapshot!=='object' || Array.isArray(snapshot)) fail('没有可恢复的删除记录');
+        if (db.revision!==expectedRevision) fail('数据已变化，无法撤销删除');
+        const restored=copy(snapshot);
+        for (const key of Object.keys(db)) delete db[key];
+        Object.assign(db,restored);
+      });
+    }
+    changePassword(salt,hash) {
+      return this.transaction(db=>{
+        const u=this.requireUser(db), user=db.users.find(x=>x.id===u);
+        text(salt,'密码盐',128,false); text(hash,'密码摘要',256,false);
+        if (!/^(plain:|pbkdf2:)/.test(hash)) fail('密码摘要格式错误');
+        user.salt=salt; user.hash=hash;
+      });
+    }
     startToday() {return this.transaction((db,today)=>beginToday(db,this.requireUser(db),today));}
     resume() {return this.transaction((db,today)=>{const u=this.requireUser(db);restoreParked(db,u);presentStudy(db,u,today);});}
     reveal() {return this.transaction(db=>{const s=db.studies[this.requireUser(db)];if (!s || s.mode!=='d1' || s.phase!=='ask') fail('当前不是英中题');s.revealed=true;});}
@@ -736,5 +774,5 @@
     }
     clear() {return this.transaction(db=>{const u=this.requireUser(db);db.words=db.words.filter(w=>w.userId!==u);db.logs=db.logs.filter(l=>l.userId!==u);db.events=db.events.filter(e=>e.userId!==u);db.introductions=db.introductions.filter(e=>e.userId!==u);delete db.studies[u];delete db.parkedStudies[u];db.prefs[u]=defaultPrefs();});}
   }
-  return {DB_KEY,VERSION,Store,dateString,addDays,normalizeTerm,termKey,normPos,judge,learningFields,exampleHint,promptOf,newQuota,todayPlan,wordsOf,inLevel,levelsOf,tasksOf,targetLevel,dueWords,stable,statsOf,parseBackup,uid};
+  return {DB_KEY,VERSION,Store,dateString,addDays,normalizeTerm,termKey,normPos,judge,learningFields,exampleHint,promptOf,newQuota,todayPlan,wordsOf,inLevel,levelsOf,tasksOf,targetLevel,dueWords,isWeak,weakWords,stable,statsOf,parseBackup,uid};
 });

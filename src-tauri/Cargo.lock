@@ -277,14 +277,17 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "bianbei-bianji"
-version = "0.4.3"
+version = "0.4.5"
 dependencies = [
  "regex",
  "reqwest 0.12.28",
  "rfd",
+ "ring",
  "rusqlite",
+ "semver",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",

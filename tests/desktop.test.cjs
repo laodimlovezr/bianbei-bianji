@@ -42,3 +42,10 @@ test('package、Cargo、Tauri、前端与 lock 文件版本号一致',()=>{
   assert.equal(version,require('../package.json').version);
   assert.match(version,/^\d+\.\d+\.\d+$/);
 });
+test('桌面桥接暴露自动备份状态、目录选择、执行与关闭命令',async()=>{
+  const f=bridge();
+  for(const name of ['autoBackupStatus','chooseBackupDirectory','runAutoBackup','disableAutoBackup'])assert.equal(typeof f.api[name],'function',name);
+  await f.api.autoBackupStatus();await f.api.chooseBackupDirectory();await f.api.runAutoBackup('{}','2026-12-09');await f.api.disableAutoBackup();
+  assert.deepEqual(f.calls.map(call=>call.command),['auto_backup_status','choose_backup_directory','run_auto_backup','disable_auto_backup']);
+  assert.equal(f.calls[2].args.body,'{}');assert.equal(f.calls[2].args.today,'2026-12-09');
+});

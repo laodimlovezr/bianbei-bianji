@@ -7,7 +7,11 @@ use ring::signature::{UnparsedPublicKey, ED25519};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{sync::Mutex, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::Duration,
+};
 use tauri::{Manager, State};
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -51,6 +55,7 @@ struct UpdateResult {
 #[derive(Default)]
 struct UpdateState(Mutex<Option<(UpdateManifest, String)>>);
 struct Smoke(std::option::Option<std::path::PathBuf>);
+struct DataDir(PathBuf);
 
 fn decode_hex(raw: &str) -> Result<Vec<u8>, String> {
     if raw.len() % 2 != 0 || !raw.bytes().all(|byte| byte.is_ascii_hexdigit()) {
@@ -369,6 +374,184 @@ fn data_directory(app: tauri::AppHandle) -> Result<String, String> {
         .map_err(|e| e.to_string())
 }
 
+const AUTO_BACKUP_PREFIX: &str = "边贝边记自动备份-";
+const AUTO_BACKUP_KEEP_DEFAULT: usize = 7;
+const AUTO_BACKUP_KEEP_MAX: usize = 30;
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+struct BackupConfig {
+    #[serde(default)]
+    directory: String,
+    #[serde(default)]
+    last_on: String,
+    #[serde(default = "default_backup_keep")]
+    keep: usize,
+}
+fn default_backup_keep() -> usize {
+    AUTO_BACKUP_KEEP_DEFAULT
+}
+#[derive(Debug, Serialize)]
+struct BackupStatus {
+    enabled: bool,
+    directory: String,
+    last_on: String,
+    keep: usize,
+}
+#[derive(Debug, Serialize)]
+struct BackupResult {
+    path: String,
+    removed: usize,
+}
+fn backup_config_path(dir: &DataDir) -> PathBuf {
+    dir.0.join("auto-backup.json")
+}
+fn valid_backup_day(day: &str) -> bool {
+    let bytes = day.as_bytes();
+    bytes.len() == 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(index, byte)| index == 4 || index == 7 || byte.is_ascii_digit())
+}
+fn backup_keep(keep: usize) -> usize {
+    if keep == 0 || keep > AUTO_BACKUP_KEEP_MAX {
+        AUTO_BACKUP_KEEP_DEFAULT
+    } else {
+        keep
+    }
+}
+fn read_backup_config(path: &Path) -> BackupConfig {
+    let mut cfg: BackupConfig = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or(BackupConfig {
+            directory: String::new(),
+            last_on: String::new(),
+            keep: AUTO_BACKUP_KEEP_DEFAULT,
+        });
+    cfg.keep = backup_keep(cfg.keep);
+    cfg
+}
+fn write_backup_config(path: &Path, cfg: &BackupConfig) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(
+        path,
+        serde_json::to_vec_pretty(cfg).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())
+}
+fn backup_status(cfg: &BackupConfig) -> BackupStatus {
+    BackupStatus {
+        enabled: !cfg.directory.trim().is_empty(),
+        directory: cfg.directory.clone(),
+        last_on: cfg.last_on.clone(),
+        keep: backup_keep(cfg.keep),
+    }
+}
+fn rotate_auto_backups(dir: &Path, keep: usize) -> Result<usize, String> {
+    let keep = backup_keep(keep);
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .map_err(|_| "自动备份文件夹不可读取，请重新选择".to_string())?
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.file_type().map(|kind| kind.is_file()).unwrap_or(false))
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| {
+            name.strip_prefix(AUTO_BACKUP_PREFIX)
+                .and_then(|rest| rest.strip_suffix(".json"))
+                .is_some_and(valid_backup_day)
+        })
+        .collect();
+    names.sort();
+    let mut removed = 0;
+    while names.len() > keep {
+        let oldest = names.remove(0);
+        if std::fs::remove_file(dir.join(&oldest)).is_ok() {
+            removed += 1;
+        }
+    }
+    Ok(removed)
+}
+fn perform_auto_backup(
+    dir: &Path,
+    body: &str,
+    today: &str,
+    keep: usize,
+) -> Result<(PathBuf, usize), String> {
+    if !valid_backup_day(today) {
+        return Err("日期格式错误".into());
+    }
+    if body.len() > 64 * 1024 * 1024 {
+        return Err("备份文件过大".into());
+    }
+    if !dir.is_dir() {
+        return Err("自动备份文件夹不存在，请重新选择".into());
+    }
+    let target = dir.join(format!("{AUTO_BACKUP_PREFIX}{today}.json"));
+    std::fs::write(&target, body).map_err(|_| "自动备份写入失败，请检查文件夹权限".to_string())?;
+    let removed = rotate_auto_backups(dir, keep)?;
+    Ok((target, removed))
+}
+
+#[tauri::command]
+fn auto_backup_status(dir: State<'_, DataDir>) -> Result<BackupStatus, String> {
+    let cfg = read_backup_config(&backup_config_path(&dir));
+    Ok(backup_status(&cfg))
+}
+#[tauri::command]
+async fn choose_backup_directory(dir: State<'_, DataDir>) -> Result<Option<BackupStatus>, String> {
+    let config_path = backup_config_path(&dir);
+    let picked = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("选择自动备份文件夹")
+            .pick_folder()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(dir) = picked else {
+        return Ok(None);
+    };
+    let mut cfg = read_backup_config(&config_path);
+    cfg.directory = dir.to_string_lossy().into_owned();
+    cfg.keep = backup_keep(cfg.keep);
+    write_backup_config(&config_path, &cfg)?;
+    Ok(Some(backup_status(&cfg)))
+}
+#[tauri::command]
+fn disable_auto_backup(dir: State<'_, DataDir>) -> Result<(), String> {
+    let config_path = backup_config_path(&dir);
+    let mut cfg = read_backup_config(&config_path);
+    cfg.directory.clear();
+    write_backup_config(&config_path, &cfg)
+}
+#[tauri::command]
+async fn run_auto_backup(
+    dir: State<'_, DataDir>,
+    body: String,
+    today: String,
+) -> Result<BackupResult, String> {
+    let config_path = backup_config_path(&dir);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cfg = read_backup_config(&config_path);
+        if cfg.directory.trim().is_empty() {
+            return Err("尚未设置自动备份文件夹".to_string());
+        }
+        let (saved, removed) =
+            perform_auto_backup(Path::new(&cfg.directory), &body, &today, cfg.keep)?;
+        cfg.last_on = today;
+        write_backup_config(&config_path, &cfg)?;
+        Ok(BackupResult {
+            path: saved.to_string_lossy().into_owned(),
+            removed,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 fn main() {
     let args = std::env::args().collect::<Vec<_>>();
     let smoke_dir = args
@@ -406,6 +589,7 @@ fn main() {
                 None => app.path().app_data_dir()?,
             };
             std::fs::create_dir_all(&dir)?;
+            app.manage(DataDir(dir.clone()));
             app.manage(
                 Database::open(&dir.join("learning.sqlite3")).map_err(std::io::Error::other)?,
             );
@@ -422,6 +606,10 @@ fn main() {
             data_directory,
             check_update,
             download_update,
+            auto_backup_status,
+            choose_backup_directory,
+            disable_auto_backup,
+            run_auto_backup,
             finish_smoke
         ])
         .run(context)
@@ -482,5 +670,75 @@ mod update_tests {
             serde_json::from_str(r#"{"endpoints":[],"publicKey":"ab"}"#).unwrap();
         assert_eq!(snake.public_key, "ab");
         assert_eq!(camel.public_key, "ab");
+    }
+}
+
+#[cfg(test)]
+mod backup_tests {
+    use super::*;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("bianbei-backup-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+    #[test]
+    fn rotates_auto_backups_and_keeps_newest() {
+        let dir = temp_dir("rotate");
+        for day in [
+            "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06",
+            "2026-12-07", "2026-12-08",
+        ] {
+            perform_auto_backup(&dir, "{}", day, 7).unwrap();
+        }
+        let (saved, removed) =
+            perform_auto_backup(&dir, "{\"ok\":true}", "2026-12-09", 7).unwrap();
+        assert_eq!(removed, 1);
+        assert!(saved.ends_with("边贝边记自动备份-2026-12-09.json"));
+        assert!(!dir.join("边贝边记自动备份-2026-12-01.json").exists());
+        assert!(!dir.join("边贝边记自动备份-2026-12-02.json").exists());
+        assert!(dir.join("边贝边记自动备份-2026-12-03.json").exists());
+        assert!(dir.join("边贝边记自动备份-2026-12-09.json").exists());
+        std::fs::write(dir.join("notes.json"), "keep").unwrap();
+        perform_auto_backup(&dir, "{}", "2026-12-10", 7).unwrap();
+        assert!(dir.join("notes.json").exists());
+        let count = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter(|entry| {
+                entry
+                    .as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(AUTO_BACKUP_PREFIX)
+            })
+            .count();
+        assert_eq!(count, 7);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn rejects_bad_day_missing_directory_and_normalizes_config() {
+        let dir = temp_dir("reject");
+        assert!(perform_auto_backup(&dir, "{}", "2026-12-9", 7).is_err());
+        assert!(perform_auto_backup(&dir, "{}", "../evil", 7).is_err());
+        assert!(perform_auto_backup(&dir.join("missing"), "{}", "2026-12-09", 7).is_err());
+        let cfg_path = dir.join("auto-backup.json");
+        std::fs::write(&cfg_path, "{bad json").unwrap();
+        let cfg = read_backup_config(&cfg_path);
+        assert_eq!(cfg.keep, 7);
+        assert!(cfg.directory.is_empty());
+        assert!(!backup_status(&cfg).enabled);
+        let cfg = BackupConfig {
+            directory: "D:\\backup".into(),
+            last_on: "2026-12-09".into(),
+            keep: 0,
+        };
+        write_backup_config(&cfg_path, &cfg).unwrap();
+        let reloaded = read_backup_config(&cfg_path);
+        assert_eq!(reloaded.keep, 7);
+        assert_eq!(reloaded.directory, "D:\\backup");
+        assert!(backup_status(&reloaded).enabled);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -51,6 +51,13 @@
         const text=resultText();
         if(text.includes('is not a function'))throw Error('更新桥接未生效：'+text.slice(0,160));
         results.push('设置页显示手动检查更新入口，点击后经桌面桥接返回结果；未配置更新源或网络异常时不影响离线使用');
+        document.querySelector('.sheet [data-act="close"]')?.click();
+        await wait(()=>document.querySelector('[data-act="autoBackup"]'));
+        click('autoBackup');
+        await wait(()=>{const t=document.querySelector('.sheet')?.textContent||'';return t.includes('自动备份')&&t.includes('备份文件夹');});
+        const backupText=document.querySelector('.sheet').textContent;
+        if(!backupText.includes('选择备份文件夹')||!backupText.includes('尚未开启'))throw Error('自动备份弹层异常：'+backupText.slice(0,160));
+        results.push('自动备份入口打开正常，未开启时显示选择文件夹说明');
         await invoke('finish_smoke',{result:{ok:true,results}});return;
       }
     results.push('退出客户端后重新启动，账号与词条仍保留');
